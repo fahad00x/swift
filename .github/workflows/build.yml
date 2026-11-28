@@ -148,3 +148,34 @@ jobs:
             -derivedDataPath build/ios-sim \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-sim.log | grep -E "error:|BUILD" || true
           grep -q "BUILD SUCCEEDED" ios-sim.log
+
+      # On the self-hosted Mac only: keep the apps this check built in ~/Lumen-builds
+      # (check-build<N>-<date>/: Apple TV and iPhone, device (unsigned) and simulator).
+      # Whatever was built is kept, also when a later step failed; the 10 newest builds stay.
+      - name: Save the apps on the Mac (~/Lumen-builds)
+        if: always() && runner.environment == 'self-hosted'
+        continue-on-error: true
+        run: |
+          DEST="$HOME/Lumen-builds/check-build${{ github.run_number }}-$(date +%Y-%m-%d_%H%M)"
+          saved=0
+          for pair in "tvOS-device:build/device/Build/Products/Release-appletvos" \
+                      "tvOS-simulator:build/sim/Build/Products/Debug-appletvsimulator" \
+                      "iPhone-device:build/ios-device/Build/Products/Release-iphoneos" \
+                      "iPhone-simulator:build/ios-sim/Build/Products/Debug-iphonesimulator"; do
+            name="${pair%%:*}"; dir="${pair#*:}"
+            for app in "$dir"/*.app; do
+              [ -d "$app" ] || continue
+              mkdir -p "$DEST/$name"
+              ditto "$app" "$DEST/$name/$(basename "$app")"
+              saved=1
+            done
+          done
+          if [ "$saved" = 1 ]; then
+            echo "Saved: $DEST"
+            ls -la "$DEST"
+            echo "- Saved on the Mac: \`$DEST\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Nothing built to save."
+          fi
+          # Keep the 10 newest builds.
+          ls -1dt "$HOME"/Lumen-builds/*/ 2>/dev/null | tail -n +11 | while read -r old; do rm -rf "$old"; done
