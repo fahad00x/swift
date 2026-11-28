@@ -65,6 +65,14 @@ final class MobilePlayerViewController: UIViewController {
         overlayHost.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(overlayHost.view)
         overlayHost.didMove(toParent: self)
+        // Without a UIKit recognizer of its own on this hosting view, iOS 27 never hands its
+        // touches to SwiftUI: the buttons (close, Picture in Picture, pause, ±10) and the taps on
+        // the picture did nothing, while the keyboard shortcuts worked. This one only watches: it
+        // has no action, and the touches still go to SwiftUI.
+        let touchBridge = UITapGestureRecognizer()
+        touchBridge.cancelsTouchesInView = false
+        touchBridge.delaysTouchesEnded = false
+        overlayHost.view.addGestureRecognizer(touchBridge)
 
         session.onRequestClose = { [weak self] in self?.close() }
 
