@@ -687,7 +687,15 @@ final class PlaybackManager {
         // The session stops it on close, or when the quality panel replaces it.
         session.transcodeSessionID = plan.isTranscode ? plan.sessionID : nil
         let vc = MobilePlayerViewController(session: session, metalLayer: layer, hdr: item.isHDR)
+        RemoteHost.shared.began(session, RemoteTarget(
+            state: { [weak session] in
+                session.map { RemoteState(title: $0.title, subtitle: $0.subtitle, paused: $0.isPaused, position: $0.position.rounded(),
+                                          duration: $0.duration.rounded(), skip: PlaybackSettings.skipSeconds) }
+            },
+            setPaused: { [weak session] in session?.setPaused($0, from: .remote) },
+            skip: { [weak session] in session?.skip(by: $0, from: .remote) }))
         vc.onDismiss = { [weak self] in
+            RemoteHost.shared.ended(session)
             Task { @MainActor in
                 await session.finish()
                 NotificationCenter.default.post(name: .plexPlaybackDidEnd, object: nil)
@@ -735,7 +743,9 @@ final class PlaybackManager {
                                                              object: playerItem, queue: .main) { [weak vc] _ in
             vc?.dismiss(animated: true)
         }
+        RemoteHost.shared.began(player, RemoteTarget(avPlayer: player, item: item))
         vc.onDismiss = { [weak self] in
+            RemoteHost.shared.ended(player)
             Task { @MainActor in
                 player.pause()
                 let seconds = player.currentTime().seconds

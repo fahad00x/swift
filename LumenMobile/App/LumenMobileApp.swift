@@ -27,9 +27,15 @@ struct LumenMobileApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .background, .inactive: session.profiles.flush()
+            case .background:
+                session.profiles.flush()
+                RemoteClient.shared.deactivate()
+                RemoteHost.shared.deactivate()
+            case .inactive: session.profiles.flush()
             case .active:
                 session.profiles.scheduleSync(after: 0)
+                RemoteHost.shared.activate()
+                RemoteClient.shared.activate()
                 if let client = session.client { LibrarySync.shared.start(client: client) }
             @unknown default: break
             }
@@ -125,6 +131,7 @@ struct MainTabView: View {
     var body: some View {
         let filter = ContentFilter(profile: profile, sections: sections)
         tabs(filter)
+        .overlay(alignment: .bottom) { RemoteBar() }
         .environment(\.contentFilter, filter)
         .environment(news)
         .environment(sidebar)

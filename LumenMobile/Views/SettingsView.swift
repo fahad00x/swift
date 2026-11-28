@@ -49,7 +49,7 @@ struct SettingsView: View {
     }
 
     /// What a page opens (by value, so the pages inside can open theirs).
-    private enum Pushed: Hashable { case page(Page), browseLibraries, profileLibraries, importHistory, diagnostics, homeRows, libraryRows(LibraryScope) }
+    private enum Pushed: Hashable { case page(Page), browseLibraries, profileLibraries, importHistory, diagnostics, homeRows, remote, libraryRows(LibraryScope) }
 
     @Environment(AppSession.self) private var session
     @Environment(ProfileStore.self) private var store
@@ -180,6 +180,8 @@ struct SettingsView: View {
             LibrariesPage(client: client, sections: sections, scopes: activeScopes)
         case .diagnostics:
             HomeDiagnosticsView(client: client)
+        case .remote:
+            RemoteSettingsPage()
         case .homeRows:
             HomeRowsPage(client: client)
         case .libraryRows(let scope):
@@ -333,6 +335,9 @@ struct SettingsView: View {
             Text("الحلقات")
         } footer: {
             Text("يكتشف خادم Plex المقدمة والختام (Plex Pass: فعّل Intro/Credits detection في إعدادات المكتبة).")
+        }
+        Section("الريموت") {
+            row("ريموت الآيفون", detail: "إيقاف وتشغيل فيديو الآيباد من الآيفون") { path.append(Pushed.remote) }
         }
         Section("متقدم") {
             if engine == .mpv {

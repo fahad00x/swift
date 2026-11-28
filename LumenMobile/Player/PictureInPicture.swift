@@ -98,6 +98,9 @@ final class PictureInPicturePlayer: NSObject {
         }
         if started {
             isActive = true
+            RemoteHost.shared.began(player, RemoteTarget(avPlayer: player, item: item) { [weak self] seconds in
+                self?.titleSeconds(seconds) ?? seconds
+            })
             observeProgress()
         } else {
             await tearDown(save: false)
@@ -143,6 +146,7 @@ final class PictureInPicturePlayer: NSObject {
     /// Saves where it stopped (watched past 90 %), stops a transcode and lets the app refresh.
     private func tearDown(save: Bool) async {
         guard let player else { return }
+        RemoteHost.shared.ended(player)
         player.pause()
         let store = ProfileStore.shared
         if save, let item, let client, let plan {

@@ -135,6 +135,8 @@ targets:
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIApplicationSupportsIndirectInputEvents: true
+        # The iPhone as a remote for the iPad (LumenMobile/Remote).
+        NSBonjourServices: [_lumenremote._tcp, _lumenpair._tcp]
         # Opens profile invitations (CloudKit shares) in the app.
         CKSharingSupported: true
         UIApplicationSceneManifest:
@@ -151,7 +153,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.entertainment
-        NSLocalNetworkUsageDescription: يحتاج Lumen للوصول إلى الشبكة المحلية للاتصال بخادم Plex في منزلك.
+        NSLocalNetworkUsageDescription: يحتاج Lumen للوصول إلى الشبكة المحلية للاتصال بخادم Plex في منزلك، وللتحكم بفيديو الآيباد من الآيفون.
         # TMDB key for content advisories, as on Apple TV: empty in the repo, CI writes it into
         # the generated (git-ignored) Info.plist.
         TMDBAPIKey: ""
