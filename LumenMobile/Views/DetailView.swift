@@ -597,13 +597,23 @@ struct DetailView: View {
             // Full details of the episode Play starts (tracks, quality badges, file info).
             if let t = show.playTarget, let full = try? await client.metadata(t.ratingKey) { playTarget = full }
             // «المزيد من العناوين المشابهة» next to the episodes.
-            related = await filter.resolve(await client.related(key), client: client)
+            await loadRelated(key)
         } else {
             playTarget = detailed
-            related = await filter.resolve(await client.related(key), client: client)
+            await loadRelated(key)
         }
         syncStreamSelection()
         extras = await client.extras(key)
+    }
+
+    /// Not in the first pass from the disk: /related isn't kept there, so that pass found no
+    /// Plex groups, showed a row from genres alone, and the server's row replaced it a moment
+    /// later. The row appears once, with the final titles.
+    private func loadRelated(_ key: String) async {
+        guard PlexResponseCache.policy != .cacheOnly else { return }
+        let titles = await filter.resolve(await client.related(key), client: client)
+        guard !Task.isCancelled else { return }
+        related = titles
     }
 
     /// The profile's track choice for this file, else its preferred languages, else the defaults.

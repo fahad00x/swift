@@ -78,8 +78,10 @@ enum RelatedTitles {
 
     // MARK: Together
 
-    /// The row: the same series first; anime → AniList, Plex's strong groups, genres, then the
-    /// rest; others → Plex's strong groups, actors / network, then genres when that's short.
+    /// The row: the same series first, then AniList (anime), Plex's strong groups, the same
+    /// genres, and only then actors / network. Actors' lists are their whole filmography («Another
+    /// Child», a family drama, came with Alienoid and Hit-and-Run Squad): genres go before them,
+    /// and of them only titles sharing a genre stay (or with no genres from Plex to judge by).
     static func combine(item: PlexItem, isAnime: Bool, series: [PlexItem],
                         plex: (strong: [PlexItem], weak: [PlexItem]),
                         aniList: [PlexItem], genres: () -> [PlexItem]) -> [PlexItem] {
@@ -91,15 +93,23 @@ enum RelatedTitles {
         add(series)
         add(aniList)
         add(plex.strong)
-        if isAnime {
-            // Voice actors' lists come back alphabetical: genres first.
-            if out.count < enough { add(genres()) }
-            if out.count < enough { add(plex.weak) }
-        } else {
-            add(plex.weak)
-            if out.count < enough { add(genres()) }
-        }
+        if out.count < enough { add(genres()) }
+        if out.count < enough { add(sharingGenre(plex.weak, with: item)) }
         return out
+    }
+
+    /// Titles sharing at least one (non-generic) genre with `item`. A title Plex sent without
+    /// genres is kept: nothing says it's unrelated.
+    static func sharingGenre(_ titles: [PlexItem], with item: PlexItem) -> [PlexItem] {
+        func tags(_ title: PlexItem) -> Set<String> {
+            Set(title.genres.map { $0.tag.lowercased() }).subtracting(generic)
+        }
+        let own = tags(item)
+        guard !own.isEmpty else { return titles }
+        return titles.filter { title in
+            let theirs = tags(title)
+            return theirs.isEmpty || !theirs.isDisjoint(with: own)
+        }
     }
 }
 
