@@ -10,6 +10,60 @@ enum PlexAccount {
         return try await PlexHTTP.decode(PlexPin.self, from: PlexHTTP.request(url, method: "POST", token: nil))
     }
 
+    /// The whole «enter the code at plex.tv/link» flow, until a token or cancellation.
+    /// Shows one code and keeps it while it is valid: a failed check retries the same code
+    /// (a new code per error made it impossible to link, and plex.tv allows only ~25 new
+    /// codes per 5 minutes). On «too many requests» (429) it waits before asking again.
+    @MainActor
+    static func link(onPin: (PlexPin) -> Void, onError: (String?) -> Void) async -> String? {
+        while !Task.isCancelled {
+            let pin: PlexPin
+            do {
+                pin = try await createPin()
+            } catch is CancellationError {
+                return nil
+            } catch {
+                onError(message(for: error))
+                guard (try? await Task.sleep(for: .seconds(backoff(for: error, normal: 5)))) != nil else { return nil }
+                continue
+            }
+            onPin(pin)
+            onError(nil)
+            let deadline = Date().addingTimeInterval(TimeInterval(pin.expiresIn ?? 900))
+            var wait: Double = 2
+            while Date() < deadline {
+                guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return nil }
+                do {
+                    let checked = try await checkPin(id: pin.id)
+                    if let token = checked.authToken, !token.isEmpty { return token }
+                    wait = 2
+                    onError(nil)
+                } catch is CancellationError {
+                    return nil
+                } catch {
+                    // Same code stays on screen; just ask again a little later.
+                    onError(message(for: error))
+                    wait = backoff(for: error, normal: 5)
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func isRateLimited(_ error: Error) -> Bool {
+        if case PlexError.http(429) = error { return true }
+        return false
+    }
+
+    private static func backoff(for error: Error, normal: Double) -> Double {
+        isRateLimited(error) ? 30 : normal
+    }
+
+    private static func message(for error: Error) -> String {
+        isRateLimited(error) ? "plex.tv مشغول حالياً — سنحاول بعد قليل."
+                             : "تعذّر الاتصال بـ plex.tv — سنحاول مجدداً."
+    }
+
     static func checkPin(id: Int) async throws -> PlexPin {
         guard let url = PlexHTTP.url(base: base, path: "/api/v2/pins/\(id)") else { throw PlexError.invalidURL }
         return try await PlexHTTP.decode(PlexPin.self, from: PlexHTTP.request(url, token: nil))

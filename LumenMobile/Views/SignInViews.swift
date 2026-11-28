@@ -99,29 +99,9 @@ struct LinkAccountView: View {
     private func runLinkFlow() async {
         pin = nil
         copied = false
-        while !Task.isCancelled {
-            do {
-                let newPin = try await PlexAccount.createPin()
-                pin = newPin
-                errorMessage = nil
-                let deadline = Date().addingTimeInterval(TimeInterval(newPin.expiresIn ?? 900))
-                while Date() < deadline {
-                    try await Task.sleep(for: .seconds(2))
-                    let checked = try await PlexAccount.checkPin(id: newPin.id)
-                    if let token = checked.authToken, !token.isEmpty {
-                        // Not awaited here: signing in replaces this screen, which cancels this
-                        // view's task (and any request still running in it).
-                        session.beginSignIn(token: token)
-                        return
-                    }
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                errorMessage = "تعذّر الاتصال بـ plex.tv — سنحاول مجدداً."
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
+        let token = await PlexAccount.link(onPin: { pin = $0 }, onError: { errorMessage = $0 })
+        // Not awaited: signing in replaces this screen, which cancels this view's task.
+        if let token { session.beginSignIn(token: token) }
     }
 }
 
