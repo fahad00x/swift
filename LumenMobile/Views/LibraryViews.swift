@@ -54,6 +54,7 @@ struct LibraryGridView: View {
                     .padding(.trailing, showsLetters ? 14 : 0)
             }
         }
+        .firmTopEdge()
         // «#، A–Z، ا–ي» on the side, like Contacts; tap or slide to jump.
         .overlay(alignment: .trailing) {
             if showsLetters, let letters {
@@ -205,6 +206,7 @@ struct SearchView: View {
                     ProgressView()
                 }
             }
+            .firmTopEdge()
             .navigationTitle("بحث")
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "اسم، نوع، أو «مسلسل كوميدي»")

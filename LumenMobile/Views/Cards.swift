@@ -751,9 +751,24 @@ extension View {
     }
 }
 
+extension View {
+    /// Screens under the system navigation bar (a title, a search field): on iOS 26 the edge
+    /// under the bars is made firm, so rows scrolling up don't show through the iPad's floating
+    /// tab bar and the search field. Earlier systems keep their own bar background.
+    @ViewBuilder
+    func firmTopEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
+}
+
 private struct TopScrim: ViewModifier {
     let threshold: CGFloat
     @State private var shown = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         Group {
@@ -768,17 +783,34 @@ private struct TopScrim: ViewModifier {
             }
         }
         .overlay(alignment: .top) {
-            GeometryReader { geo in
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0.92), location: 0),
-                    .init(color: .black.opacity(0.75), location: 0.55),
-                    .init(color: .clear, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-                .frame(height: geo.safeAreaInsets.top + 28)
-                .ignoresSafeArea(edges: .top)
-            }
+            // Solid behind the bars (text passing under them must not show through), then a
+            // short fade below them.
+            let bars = barsHeight
+            let solid = bars / (bars + 28)
+            LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: solid * 0.8),
+                .init(color: .black.opacity(0.85), location: solid),
+                .init(color: .clear, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .frame(height: bars + 28)
+            .frame(maxWidth: .infinity)
+            .ignoresSafeArea(edges: .top)
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(false)
         }
+    }
+
+    /// Status bar, plus the iPad's floating tab bar when it sits at the top. Taken from the
+    /// window: under the banner the scroll view ignores the top safe area, so SwiftUI reports 0
+    /// there and the fade was only 28 pt (titles showed cut under the bar).
+    private var barsHeight: CGFloat {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }
+        let statusBar = window?.safeAreaInsets.top ?? 20
+        let tabBarOnTop = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+        return statusBar + (tabBarOnTop ? 60 : 0)
     }
 }
