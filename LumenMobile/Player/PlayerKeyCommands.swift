@@ -23,7 +23,10 @@ extension MobilePlayerViewController {
             // The same key on the Arabic keyboard (not listed twice).
             key("ؤ", "", #selector(keyToggleSubtitles)),
             key(UIKeyCommand.inputEscape, "إغلاق", #selector(keyClose)),
-        ]
+        ] + (canStartPictureInPicture ? [
+            key("p", "صورة داخل صورة", #selector(keyPictureInPicture)),
+            key("ح", "", #selector(keyPictureInPicture)),
+        ] : [])
     }
 
     @objc private func keyTogglePause() {
@@ -58,6 +61,8 @@ extension MobilePlayerViewController {
             session.selectSubtitle(pick)
         }
     }
+
+    @objc private func keyPictureInPicture() { startPictureInPicture() }
 
     /// Esc: a panel first, then the player.
     @objc private func keyClose() {

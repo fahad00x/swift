@@ -54,7 +54,10 @@ final class MobilePlayerViewController: UIViewController {
             rotationLock.isAvailable = true
             rotationLock.onChange = { [weak self] in self?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
         }
-        let controls = MobilePlayerControls(session: session, rotationLock: rotationLock) { [weak self] in self?.close() }
+        var controls = MobilePlayerControls(session: session, rotationLock: rotationLock) { [weak self] in self?.close() }
+        if canStartPictureInPicture {
+            controls.onPictureInPicture = { [weak self] in self?.startPictureInPicture() }
+        }
         overlayHost = UIHostingController(rootView: controls)
         overlayHost.view.backgroundColor = .clear
         addChild(overlayHost)
@@ -119,6 +122,29 @@ final class MobilePlayerViewController: UIViewController {
         session.player.isPaused = true
     }
 
+    /// Streams only: a downloaded copy has no URL the system player could take over.
+    var canStartPictureInPicture: Bool { PictureInPicturePlayer.isSupported && session.sidecarURL == nil }
+
+    /// Hands the title over to the floating window at the same second, then closes this player.
+    private var startingPictureInPicture = false
+    func startPictureInPicture() {
+        guard !startingPictureInPicture else { return }
+        startingPictureInPicture = true
+        let wasPaused = session.isPaused
+        if !wasPaused { session.togglePause() }
+        Task { @MainActor in
+            let started = await PictureInPicturePlayer.shared.start(item: session.item, client: session.client,
+                                                                    at: session.position, in: view,
+                                                                    below: overlayHost.view)
+            startingPictureInPicture = false
+            if started {
+                close()
+            } else if !wasPaused {
+                session.togglePause()
+            }
+        }
+    }
+
     private func close() {
         guard presentingViewController != nil, !isBeingDismissed else { return }
         // The lock is this screen's only: the iPad turns again as soon as the video closes.
@@ -141,6 +167,8 @@ struct MobilePlayerControls: View {
     let session: PlayerSession
     let rotationLock: PlayerRotationLock
     let onClose: () -> Void
+    /// «صورة داخل صورة»; nil where it can't be used (a downloaded copy, or no support).
+    var onPictureInPicture: (() -> Void)?
 
     /// «التقديم والترجيع» from Settings (5, 10, 15 or 30 s; each has its own symbol).
     private let skip = PlaybackSettings.skipSeconds
@@ -284,6 +312,15 @@ struct MobilePlayerControls: View {
                     Spacer()
                     if !session.skipStatus.isEmpty {
                         Text(session.skipStatus).font(.caption2).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    }
+                    if let onPictureInPicture {
+                        Button(action: onPictureInPicture) {
+                            Image(systemName: "pip.enter")
+                                .font(.title3.weight(.semibold))
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(.black.opacity(0.35)))
+                        }
+                        .accessibilityLabel("صورة داخل صورة")
                     }
                     // Top left (the end of the row in Arabic): lock the iPad's rotation.
                     if rotationLock.isAvailable {
@@ -594,6 +631,8 @@ final class PlaybackManager {
     /// Plays an item and returns once the player has been closed.
     func play(_ item: PlexItem, client: PlexServerClient, fromBeginning: Bool = false) async {
         guard continuation == nil else { return }
+        // One video at a time: a floating window closes (saving its place) first.
+        await PictureInPicturePlayer.shared.stop()
         playbackGeneration += 1
         // Downloaded: the saved copy, with the profile's progress, without asking the server.
         if let file = Downloads.shared.localFile(item.ratingKey), let saved = Downloads.shared.entry(item.ratingKey) {

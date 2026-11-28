@@ -124,6 +124,8 @@ targets:
       properties:
         CFBundleName: Lumen
         CFBundleDisplayName: Lumen
+        # Picture in Picture keeps playing once the app is in the background.
+        UIBackgroundModes: [audio]
         CFBundleDevelopmentRegion: ar
         CFBundleLocalizations: [ar]
         CFBundleShortVersionString: $(MARKETING_VERSION)

@@ -495,8 +495,10 @@ final class PlexServerClient: Sendable {
 
     /// - Parameter nativeEngine: true for the MPV engine, which plays every container/codec
     ///   itself, so the original file is streamed untouched unless bandwidth limits apply.
+    /// - Parameter offset: seconds to start a transcode at (Plex has nothing to serve past what it
+    ///   has converted, so jumping far into a fresh HLS stream fails).
     func playbackPlan(for item: PlexItem, forceTranscode: Bool, maxBitrateKbps: Int, nativeEngine: Bool = false,
-                      resolution requestedResolution: String? = nil) -> PlaybackPlan? {
+                      resolution requestedResolution: String? = nil, offset: Double? = nil) -> PlaybackPlan? {
         guard let media = item.media.first, let part = media.parts.first, let partKey = part.key else { return nil }
         let session = UUID().uuidString
 
@@ -530,6 +532,7 @@ final class PlexServerClient: Sendable {
             ("X-Plex-Client-Profile-Extra",
              "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264,hevc&audioCodec=aac,ac3,eac3)"),
         ]
+        if let offset, offset > 1 { q.append(("offset", String(Int(offset)))) }
         q += PlexClientInfo.queryItems
         guard let url = url("/video/:/transcode/universal/start.m3u8", q, includeToken: true) else { return nil }
         return PlaybackPlan(url: url, isTranscode: true, sessionID: session)
