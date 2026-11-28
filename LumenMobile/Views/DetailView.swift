@@ -139,10 +139,16 @@ struct DetailView: View {
                 .init(color: .black, location: 1),
             ], startPoint: .top, endPoint: .bottom)
             VStack(spacing: 10) {
-                if let eyebrow {
-                    Text(eyebrow).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
-                }
                 TitleLogo(item: item, client: client, maxHeight: metrics.logoHeight)
+                // «لم تكمله» under the logo, as a small chip, so it reads as part of the title block.
+                if let eyebrow {
+                    Text(eyebrow)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.accent.opacity(0.85)))
+                }
                 Text(infoLine(item))
                     .font(metrics.isWide ? .subheadline : .caption)
                     .foregroundStyle(.white.opacity(0.85))
@@ -391,11 +397,21 @@ struct DetailView: View {
 
     @ViewBuilder
     private func episodeMenu(_ episode: PlexItem) -> some View {
+        let watched = store.state(for: episode.ratingKey)?.watched ?? episode.isWatched
         Button {
-            Task { await WatchedActions.setWatched(episode, !episode.isWatched, client: client, store: store) }
+            Task { await WatchedActions.setWatched(episode, !watched, client: client, store: store) }
         } label: {
-            Label(episode.isWatched ? "تحديد كغير مُشاهَد" : "تحديد كمُشاهَد",
-                  systemImage: episode.isWatched ? "eye.slash" : "checkmark.circle")
+            Label(watched ? "تحديد كغير مُشاهَد" : "تحديد كمُشاهَد",
+                  systemImage: watched ? "eye.slash" : "checkmark.circle")
+        }
+        let before = episodesBefore(episode)
+        if before.contains(where: { !(store.state(for: $0.ratingKey)?.watched ?? $0.isWatched) }) {
+            Button {
+                store.setWatched(before.map(\.mediaInfo), watched: true)
+                NotificationCenter.default.post(name: .plexPlaybackDidEnd, object: nil)
+            } label: {
+                Label("تحديد كل ما قبلها كمُشاهَد", systemImage: "checkmark.circle.fill")
+            }
         }
         if episode.progress != nil, !episode.isWatched {
             Button { play(episode, fromBeginning: true) } label: {
@@ -411,6 +427,12 @@ struct DetailView: View {
                 Label("حذف التنزيل", systemImage: "trash")
             }
         }
+    }
+
+    /// Regular episodes before this one, all seasons (as on Apple TV).
+    private func episodesBefore(_ episode: PlexItem) -> [PlexItem] {
+        func order(_ e: PlexItem) -> (Int, Int) { (e.parentIndex ?? 0, e.index ?? 0) }
+        return episodesBySeason.values.flatMap { $0 }.filter { $0.parentIndex != 0 && order($0) < order(episode) }
     }
 
     private var extrasRow: some View {
@@ -635,7 +657,7 @@ struct DetailView: View {
         } else if let duration = item.duration {
             parts.append(ArabicFormat.duration(ms: duration))
         }
-        if let rating = item.normalizedContentRating { parts.append(rating) }
+        if let rating = item.normalizedContentRating { parts.append(ArabicFormat.digits(rating)) }
         return ArabicFormat.joined(parts)
     }
 
@@ -668,6 +690,11 @@ private struct EpisodeRow: View {
     let client: PlexServerClient
     var wide = false
 
+    @Environment(ProfileStore.self) private var store
+
+    /// Read live from the profile, so marking or finishing an episode updates the row at once.
+    private var watched: Bool { store.state(for: episode.ratingKey)?.watched ?? episode.isWatched }
+
     /// «٣. اسم الحلقة»; «الحلقة ٣» when the server has no name for it («3», «Episode 3»).
     private var title: String {
         let number = episode.index ?? 0
@@ -677,20 +704,46 @@ private struct EpisodeRow: View {
         return plain ? "الحلقة \(ArabicFormat.digits(number))" : "\(ArabicFormat.digits(number)). \(ArabicFormat.isolated(name))"
     }
 
+    /// Length, then «شوهدت» or «متبقي ١٢د» under the summary.
+    @ViewBuilder
+    private var statusLine: some View {
+        HStack(spacing: 8) {
+            if let duration = episode.duration {
+                Text(ArabicFormat.duration(ms: duration)).foregroundStyle(.secondary)
+            }
+            if watched {
+                // A filled tag, so a finished episode reads at a glance.
+                Label("شوهدت", systemImage: "checkmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(ArtworkStatusOverlay.orange))
+            } else if let progress = store.progress(of: episode), let duration = episode.duration {
+                let left = Int(Double(duration) * (1 - progress))
+                Text("متبقي \(ArabicFormat.duration(ms: left))")
+                    .foregroundStyle(ArtworkStatusOverlay.orange)
+            }
+        }
+        .font(.caption.weight(.medium))
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             ZStack {
                 Color(white: 0.14)
                 RemoteImage(url: client.imageURL(episode.thumb ?? episode.art, width: 420, height: 236))
-                Image(systemName: "play.fill")
-                    .font(.system(size: wide ? 18 : 14))
-                    .foregroundStyle(.white)
+                // Finished: the picture dimmed, a big orange check in place of the play mark.
+                if watched { Color.black.opacity(0.55) }
+                Image(systemName: watched ? "checkmark" : "play.fill")
+                    .font(.system(size: wide ? 18 : 14, weight: watched ? .heavy : .regular))
+                    .foregroundStyle(watched ? Color.black : Color.white)
                     .frame(width: wide ? 44 : 34, height: wide ? 44 : 34)
-                    .background(Circle().fill(.black.opacity(0.45)))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                    .background(Circle().fill(watched ? ArtworkStatusOverlay.orange : Color.black.opacity(0.45)))
+                    .overlay(Circle().strokeBorder(.white.opacity(watched ? 0 : 0.9), lineWidth: 1.5))
             }
             .frame(width: wide ? 176 : 140, height: wide ? 99 : 79)
-            .artworkStatus(episode, triangleFraction: 0.12, barHeight: 3)
+            .artworkStatus(episode, triangleFraction: 0.12, barHeight: wide ? 6 : 5)
             .clipShape(RoundedRectangle(cornerRadius: 6))
 
             VStack(alignment: .leading, spacing: 6) {
@@ -703,11 +756,7 @@ private struct EpisodeRow: View {
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(wide ? 3 : 2)
                 }
-                if let duration = episode.duration {
-                    Text(ArabicFormat.duration(ms: duration))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                statusLine
             }
             Spacer(minLength: 0)
         }
