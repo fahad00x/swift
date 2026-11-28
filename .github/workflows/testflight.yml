@@ -292,7 +292,30 @@ jobs:
             report "NOT FOUND: $CONTAINER"
             echo "::warning title=iCloud::The exported app has no $CONTAINER entitlement; profile sync is off in this build."
           fi
+          # Keep the App Store-signed .ipa for the next step (saved on the self-hosted Mac).
+          mkdir -p "$RUNNER_TEMP/final-ipa" && cp "$CHECK"/out/*.ipa "$RUNNER_TEMP/final-ipa/" 2>/dev/null || true
           rm -rf "$CHECK"
+
+      # On the self-hosted Mac only: keep a copy of each build in ~/Lumen-builds
+      # (<platform>-<version>-build<N>-<date>/: the .xcarchive and the final .ipa); the 10 newest stay.
+      - name: Save the build on the Mac (~/Lumen-builds)
+        if: success() && runner.environment == 'self-hosted'
+        continue-on-error: true
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$ARCHIVE_PATH/Info.plist" 2>/dev/null || echo "0")
+          DEST="$HOME/Lumen-builds/${{ matrix.platform }}-$VERSION-build${{ github.run_number }}-$(date +%Y-%m-%d_%H%M)"
+          mkdir -p "$DEST"
+          ditto "$ARCHIVE_PATH" "$DEST/$(basename "$ARCHIVE_PATH")"
+          if ls "$RUNNER_TEMP"/final-ipa/*.ipa >/dev/null 2>&1; then
+            cp "$RUNNER_TEMP"/final-ipa/*.ipa "$DEST/"
+          else
+            echo "No .ipa to save (the export to disk didn't run); saved the archive only."
+          fi
+          echo "Saved: $DEST"
+          ls -la "$DEST"
+          echo "- Saved on the Mac: \`$DEST\`" >> "$GITHUB_STEP_SUMMARY"
+          # Keep the 10 newest builds.
+          ls -1dt "$HOME"/Lumen-builds/*/ 2>/dev/null | tail -n +11 | while read -r old; do rm -rf "$old"; done
 
       # Upload only means Apple received the file; ITMS errors (e.g. 90208) come from processing.
       - name: Wait for App Store Connect processing
