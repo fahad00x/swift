@@ -328,6 +328,10 @@ struct MediaCardLink: View {
 
     private var zoomID: String { sourceID ?? item.id }
 
+    /// «متابعة المشاهدة» opens the full details page (info and episodes) straight away; other
+    /// rows open the card that pages left / right through the row.
+    private var detailContext: BrowseContext? { context?.rowID == "continue" ? nil : context }
+
     /// Collections and playlists open a listing, everything else the details page.
     private var isContainer: Bool { item.type == "collection" || item.type == "playlist" }
 
@@ -337,7 +341,7 @@ struct MediaCardLink: View {
                 if isContainer {
                     NavigationLink(value: BrowseRoute(title: item.title, path: containerPath)) { card }
                 } else {
-                    NavigationLink(value: DetailRoute(item: item, sourceID: zoomID, context: context)) {
+                    NavigationLink(value: DetailRoute(item: item, sourceID: zoomID, context: detailContext)) {
                         card.zoomSource(id: zoomID, namespace: namespace)
                     }
                 }
