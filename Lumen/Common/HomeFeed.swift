@@ -146,6 +146,14 @@ struct HomeFeed: Codable {
                 let keys = Set(focused.map(\.ratingKey))
                 items = focused + items.filter { !keys.contains($0.ratingKey) }
             }
+            // A show's new episodes arrive one by one: keep only the newest per show, so one
+            // show doesn't fill the row (Fool Night ×4).
+            var seenShows = Set<String>()
+            items = items.filter { item in
+                let owner = item.isEpisode ? (item.grandparentRatingKey ?? item.ratingKey)
+                    : item.isSeason ? (item.parentRatingKey ?? item.ratingKey) : item.ratingKey
+                return seenShows.insert(owner).inserted
+            }
             recentByScope.append((scope, Array(items.prefix(24))))
         }
 
