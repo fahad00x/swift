@@ -25,6 +25,10 @@ struct LibraryGridView: View {
     @State private var startOffset = 0
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// What the grid was last loaded for.
+    @State private var loadedKey: String?
+    private var loadKey: String { "\(sort)|\(filter.signature)" }
+
     private var showsLetters: Bool { !filtering && sort == .title && (letters?.entries.count ?? 0) > 1 }
 
     var body: some View {
@@ -80,9 +84,17 @@ struct LibraryGridView: View {
                 }
             }
         }
-        .task(id: sort) { await reload() }
+        // Runs again each time the page appears (back from a title): only a change reloads.
+        .task(id: loadKey) {
+            guard loadedKey != loadKey else { return }
+            let key = loadKey
+            await reload()
+            if !Task.isCancelled { loadedKey = key }
+        }
         .task(id: sort) { letters = sort == .title ? await client.letters(section: scope.section) : nil }
         .onReceive(NotificationCenter.default.publisher(for: .plexPlaybackDidEnd)) { _ in
+            // Further down the grid: keeps its place (the marks come from the profile).
+            guard startOffset == 0, items.count <= LibraryPager.pageSize else { return }
             Task { await reload() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .libraryShouldRefresh)) { _ in
