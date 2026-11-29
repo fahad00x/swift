@@ -303,6 +303,12 @@ final class MPVPlayer {
         command("seek", String(format: "%.3f", seconds), "relative+exact")
     }
 
+    /// Seconds; + is later.
+    func setSubtitleDelay(_ seconds: Double) { setString("sub-delay", String(format: "%.1f", seconds)) }
+    func setAudioDelay(_ seconds: Double) { setString("audio-delay", String(format: "%.1f", seconds)) }
+    /// 1 is normal; mpv keeps the voices' pitch.
+    func setSpeed(_ speed: Double) { setString("speed", String(format: "%.2f", speed)) }
+
     var isPaused: Bool {
         get { flag("pause") }
         set { setFlag("pause", newValue) }

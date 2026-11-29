@@ -444,6 +444,7 @@ struct MobilePlayerControls: View {
         case .subtitles: return "captions.bubble"
         case .audio: return "waveform"
         case .quality: return "slider.horizontal.3"
+        case .playback: return "speedometer"
         }
     }
 
@@ -453,6 +454,7 @@ struct MobilePlayerControls: View {
         case .subtitles: return "الترجمة"
         case .audio: return "الصوت"
         case .quality: return "الجودة"
+        case .playback: return "التشغيل"
         }
     }
 
@@ -512,12 +514,16 @@ struct MobilePlayerControls: View {
                 PlayerPanelRow(selected: session.subtitlesBelow) {
                     session.setSubtitlesBelow(true)
                 } label: { Text("تحت الصورة") }
+                if session.subtitleTracks.contains(where: \.isSelected) {
+                    delaySection("التوقيت", value: session.subtitleDelay) { session.moveSubtitleDelay(by: $0) }
+                }
             case .audio:
                 ForEach(session.audioTracks) { track in
                     PlayerPanelRow(selected: track.isSelected) {
                         session.selectAudio(track)
                     } label: { Text(track.menuName).lineLimit(1) }
                 }
+                delaySection("التوقيت", value: session.audioDelay) { session.moveAudioDelay(by: $0) }
             case .quality:
                 ForEach(PlaybackQuality.allCases) { quality in
                     PlayerPanelRow(selected: quality == session.quality) {
@@ -525,7 +531,31 @@ struct MobilePlayerControls: View {
                         session.panel = nil
                     } label: { Text(quality.title) }
                 }
+            case .playback:
+                sectionTitle("السرعة")
+                ForEach(PlayerTuning.speeds, id: \.self) { speed in
+                    PlayerPanelRow(selected: speed == session.speed) {
+                        session.setSpeed(speed)
+                    } label: { Text(PlayerTuning.speedTitle(speed)) }
+                }
             }
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .opacity(0.6)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+    }
+
+    /// The delay now, then its buttons: the panel stays open, so it's set by ear.
+    @ViewBuilder
+    private func delaySection(_ title: String, value: Double, move: @escaping (Double?) -> Void) -> some View {
+        sectionTitle(title + ": " + PlayerTuning.delayTitle(value))
+        ForEach(PlayerTuning.steps(current: value)) { step in
+            PlayerPanelRow(selected: false) { move(step.by) } label: { Text(step.title) }
         }
     }
 

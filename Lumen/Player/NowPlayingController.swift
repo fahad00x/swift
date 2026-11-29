@@ -66,7 +66,7 @@ final class NowPlayingController {
             MPMediaItemPropertyTitle: item.title,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: session.position,
-            MPNowPlayingInfoPropertyPlaybackRate: session.isPaused || session.isBuffering || session.errorMessage != nil ? 0.0 : 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: session.isPaused || session.isBuffering || session.errorMessage != nil ? 0.0 : session.speed,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
         ]
         if item.isEpisode, let show = item.grandparentTitle {

@@ -47,9 +47,9 @@ final class PlayerSession {
         didSet { if controlsVisible != oldValue { player.setSubtitleLifted(controlsVisible) } }
     }
 
-    /// The four buttons under the info (Down shows them) and the panel one of them opened.
+    /// The buttons under the info (Down shows them) and the panel one of them opened.
     enum Panel: String, CaseIterable, Identifiable {
-        case episodes, subtitles, audio, quality
+        case episodes, subtitles, audio, quality, playback
         var id: String { rawValue }
     }
     var buttonsActive = false
@@ -421,6 +421,30 @@ final class PlayerSession {
         store.chooseSubtitle(item.mediaInfo, streamID: stream?.id, language: stream?.languageCode ?? track.language)
     }
 
+    // MARK: Delays and speed (this viewing only, see `PlayerTuning`)
+
+    private(set) var subtitleDelay: Double = 0
+    private(set) var audioDelay: Double = 0
+    private(set) var speed: Double = 1
+
+    /// + : the subtitles come later. nil: back to 0.
+    func moveSubtitleDelay(by step: Double?) {
+        subtitleDelay = PlayerTuning.moved(subtitleDelay, by: step)
+        player.setSubtitleDelay(subtitleDelay)
+    }
+
+    /// + : the sound comes later. nil: back to 0.
+    func moveAudioDelay(by step: Double?) {
+        audioDelay = PlayerTuning.moved(audioDelay, by: step)
+        player.setAudioDelay(audioDelay)
+    }
+
+    func setSpeed(_ speed: Double) {
+        self.speed = speed
+        player.setSpeed(speed)
+        nowPlaying.update()
+    }
+
     func showControls(autoHide: Bool = true) {
         controlsVisible = true
         if autoHide { scheduleHide() } else { hideTask?.cancel() }
@@ -487,6 +511,9 @@ final class PlayerSession {
         nextEpisode = nil
         audioTracks = []
         subtitleTracks = []
+        // The delays were that file's; the speed stays.
+        moveSubtitleDelay(by: nil)
+        moveAudioDelay(by: nil)
         player.load(plan.url, start: 0)
         nowPlaying.itemChanged()
         showControls()

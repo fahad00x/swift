@@ -189,6 +189,7 @@ private struct PlayerChrome: View {
         case .subtitles: return "captions.bubble"
         case .audio: return "waveform"
         case .quality: return "slider.horizontal.3"
+        case .playback: return "speedometer"
         }
     }
 
@@ -255,6 +256,8 @@ private struct PlayerChrome: View {
             return session.audioTracks.first(where: \.isSelected).map { "aud-\($0.id)" }
         case .quality:
             return "q-" + session.quality.rawValue
+        case .playback:
+            return "speed-\(session.speed)"
         }
     }
 
@@ -308,6 +311,9 @@ private struct PlayerChrome: View {
                         .focused($focus, equals: .row("look-" + look.rawValue))
                     }
                 }
+                if session.subtitleTracks.contains(where: \.isSelected) {
+                    delaySection("التوقيت", value: session.subtitleDelay) { session.moveSubtitleDelay(by: $0) }
+                }
             }
         case .audio:
             PanelCard(title: "الصوت", width: 680) {
@@ -319,6 +325,7 @@ private struct PlayerChrome: View {
                     }
                     .focused($focus, equals: .row("aud-\(track.id)"))
                 }
+                delaySection("التوقيت", value: session.audioDelay) { session.moveAudioDelay(by: $0) }
             }
         case .quality:
             PanelCard(title: "الجودة", width: 520) {
@@ -332,6 +339,35 @@ private struct PlayerChrome: View {
                     .focused($focus, equals: .row("q-" + quality.rawValue))
                 }
             }
+        case .playback:
+            PanelCard(title: "التشغيل", width: 520) {
+                sectionTitle("السرعة")
+                ForEach(PlayerTuning.speeds, id: \.self) { speed in
+                    PanelRow(selected: speed == session.speed) {
+                        session.setSpeed(speed)
+                    } label: {
+                        Text(PlayerTuning.speedTitle(speed))
+                    }
+                    .focused($focus, equals: .row("speed-\(speed)"))
+                }
+            }
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+    }
+
+    /// The delay now, then its buttons: the panel stays open, so it's set by ear.
+    @ViewBuilder
+    private func delaySection(_ title: String, value: Double, move: @escaping (Double?) -> Void) -> some View {
+        sectionTitle(title + ": " + PlayerTuning.delayTitle(value))
+        ForEach(PlayerTuning.steps(current: value)) { step in
+            PanelRow(selected: false) { move(step.by) } label: { Text(step.title) }
         }
     }
 
