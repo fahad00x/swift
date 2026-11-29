@@ -38,7 +38,7 @@ struct HomeView: View {
                     if !isLoading && feed.isEmpty && homeRows.isEmpty {
                         ContentUnavailableView("لا يوجد محتوى", systemImage: "film.stack",
                                                description: Text(filter.scopes.isEmpty
-                                                                 ? "لا توجد مكتبات مفتوحة لهذا المستخدم. افتحها من الإعدادات ← إعدادات المستخدم."
+                                                                 ? "لا توجد مكتبات مفتوحة لهذا المستخدم. افتحها من الإعدادات ← المكتبات."
                                                                  : "أضف أفلاماً ومسلسلات إلى خادم Plex لتظهر هنا."))
                             .padding(.top, 80)
                     }

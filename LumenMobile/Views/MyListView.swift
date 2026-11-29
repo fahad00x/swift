@@ -16,8 +16,8 @@ struct MyListView: View {
         BrowseStack(client: client) {
             ScrollView {
                 if loaded && visible.isEmpty {
-                    ContentUnavailableView("قائمتي فاضية", systemImage: "plus.circle",
-                                           description: Text("اضغط «+» في صفحة أي فيلم أو مسلسل، أو اضغط مطوّلاً على ملصقه، لإضافته هنا."))
+                    ContentUnavailableView("قائمتي فاضية", systemImage: "bookmark",
+                                           description: Text("اضغط علامة الحفظ في صفحة أي فيلم أو مسلسل، أو اضغط مطوّلاً على ملصقه، لإضافته هنا."))
                         .padding(.top, 80)
                 }
                 PosterGrid(items: visible, client: client)
