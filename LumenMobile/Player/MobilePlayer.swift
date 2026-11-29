@@ -250,6 +250,8 @@ struct MobilePlayerControls: View {
 
             if let panel = session.panel {
                 panelView(panel)
+                    // Straight from another panel: a new one, opened on its own start.
+                    .id(panel)
                     // Over its buttons (the trailing end: the left in Arabic).
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .bottomTrailing : .bottom)
                     .padding(.horizontal, wide ? inset : 12)
