@@ -555,6 +555,7 @@ private struct PlayerPanelCard<Content: View>: View {
     /// The row it opens on (the episode playing).
     var startID: String?
     @ViewBuilder let content: Content
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -567,10 +568,13 @@ private struct PlayerPanelCard<Content: View>: View {
                     VStack(alignment: .leading, spacing: 2) { content }
                         .padding(.horizontal, 6)
                         .padding(.bottom, 10)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
+                // Its own limit: inside `fixedSize` a long list ran out of the card.
+                .frame(height: min(contentHeight, (wide ? 460 : 340) - 46))
                 .scrollBounceBehavior(.basedOnSize)
-                .onAppear {
-                    guard let startID else { return }
+                .onChange(of: contentHeight == 0) { _, empty in
+                    guard !empty, let startID else { return }
                     DispatchQueue.main.async { proxy.scrollTo(startID, anchor: .center) }
                 }
             }
