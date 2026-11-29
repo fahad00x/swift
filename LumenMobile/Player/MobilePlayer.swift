@@ -773,6 +773,7 @@ final class PlaybackManager {
             let key = item.ratingKey
             session.sidecarURL = { stream in Downloads.shared.localSubtitle(key, stream: stream) }
         }
+        session.onPlayedToEnd = { SmartDownloads.finished($0) }
         // The session stops it on close, or when the quality panel replaces it.
         session.transcodeSessionID = plan.isTranscode ? plan.sessionID : nil
         let vc = MobilePlayerViewController(session: session, metalLayer: layer, hdr: item.isHDR)

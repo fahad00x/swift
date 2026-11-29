@@ -137,10 +137,12 @@ struct MainTabView: View {
         .environment(sidebar)
         .task {
             AppSessionClient.current = client
+            Task { await SmartDownloads.fetchPending() }
             checkForNewLibraries()
             news.refresh(client: client, store: store)
         }
         .onReceive(NotificationCenter.default.publisher(for: .plexPlaybackDidEnd)) { _ in news.refresh(client: client, store: store) }
+        .onReceive(NotificationCenter.default.publisher(for: .libraryShouldRefresh)) { _ in Task { await SmartDownloads.fetchPending() } }
         .onReceive(NotificationCenter.default.publisher(for: .myListDidChange)) { _ in news.refresh(client: client, store: store) }
         .onReceive(NotificationCenter.default.publisher(for: .localLibraryDidChange)) { _ in news.refresh(client: client, store: store) }
         .onReceive(NotificationCenter.default.publisher(for: .profileDataDidChangeRemotely)) { _ in news.refresh(client: client, store: store) }

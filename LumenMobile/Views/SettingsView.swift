@@ -56,6 +56,7 @@ struct SettingsView: View {
     @Environment(SidebarPrefs.self) private var sidebarPrefs: SidebarPrefs?
     @AppStorage(PlaybackSettings.forceTranscodeKey) private var forceTranscode = false
     @AppStorage(PlaybackSettings.engineKey) private var engine: PlaybackEngine = .mpv
+    @AppStorage(SmartDownloads.enabledKey) private var smartDownloads = false
     @AppStorage(PlaybackSettings.autoSkipIntroKey) private var autoSkipIntro = true
     @AppStorage(PlaybackSettings.autoPlayNextKey) private var autoPlayNext = true
     @AppStorage(PlaybackSettings.maxBitrateKey) private var maxBitrate = PlaybackSettings.defaultBitrate
@@ -524,8 +525,11 @@ struct SettingsView: View {
         Section {
             LabeledContent("التنزيلات",
                            value: ArabicFormat.fileSize(Downloads.shared.usedBytes))
+            Toggle(isOn: $smartDownloads) {
+                labelled("التحميل الذكي", "يحمّل الحلقة التالية لما تخلّص حلقة محمّلة")
+            }
         } footer: {
-            Text("تحذفها من تبويب «التنزيلات».")
+            Text("تحذفها من تبويب «التنزيلات». التحميل الذكي على Wi-Fi فقط، ويحذف بعد المشاهدة الحلقات اللي حمّلها هو، ولا يحذف اللي حمّلتها أنت.")
         }
     }
 

@@ -179,6 +179,9 @@ final class PlayerSession {
     @ObservationIgnored private lazy var nowPlaying = NowPlayingController(session: self)
     private let generation = PlaybackManager.shared.playbackGeneration
 
+    /// An episode or film was really played to its end (not just left for another one).
+    @ObservationIgnored var onPlayedToEnd: ((PlexItem) -> Void)?
+
     /// Asks the hosting view controller to close the player.
     var onRequestClose: (() -> Void)?
 
@@ -240,11 +243,19 @@ final class PlayerSession {
                 Self.log.error("audio session release failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+        if reachedEnd(pos) { onPlayedToEnd?(item) }
         await reportStopped(item: item, positionSeconds: pos)
         if let transcode = transcodeSessionID {
             transcodeSessionID = nil
             await client.stopTranscode(sessionID: transcode)
         }
+    }
+
+    /// Past the credits' start, or 90 %, of what's playing.
+    private func reachedEnd(_ seconds: Double) -> Bool {
+        let total = duration > 0 ? duration : Double(item.duration ?? 0) / 1000
+        guard total > 0 else { return false }
+        return seconds >= (segments.first { $0.kind == .credits }?.startSeconds ?? total * 0.9) - 1
     }
 
     private func reportStopped(item: PlexItem, positionSeconds: Double) async {
@@ -560,6 +571,7 @@ final class PlayerSession {
 
         let previous = item
         let previousPosition = position
+        if reachedEnd(previousPosition) { onPlayedToEnd?(item) }
         Task { await reportStopped(item: previous, positionSeconds: max(previousPosition, Double(previous.duration ?? 0) / 1000)) }
 
         let detailed = (try? await client.metadata(next.ratingKey)) ?? next

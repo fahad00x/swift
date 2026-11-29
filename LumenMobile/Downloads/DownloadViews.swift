@@ -19,6 +19,9 @@ struct DownloadButton: View {
             switch entry?.state {
             case .done?:
                 Menu {
+                    if entry?.smartProfile != nil {
+                        Button("الاحتفاظ به", systemImage: "pin") { downloads.keep(item.ratingKey) }
+                    }
                     Button("حذف التنزيل", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { circle { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) } }
             case .downloading?, .waiting?:
@@ -364,6 +367,9 @@ private struct DownloadRow: View {
             if entry.state == .failed {
                 Button("إكمال التحميل", systemImage: "arrow.clockwise") { downloads.resume(entry.ratingKey) }
             }
+            if entry.smartProfile != nil {
+                Button("الاحتفاظ به", systemImage: "pin") { downloads.keep(entry.ratingKey) }
+            }
             Button("حذف", systemImage: "trash", role: .destructive) { deleting = entry }
         }
     }
@@ -384,7 +390,8 @@ private struct DownloadRow: View {
         let size = { (n: Int64) in ArabicFormat.fileSize(n) }
         switch entry.state {
         case .done:
-            Text(size(entry.total) + (entry.quality.flatMap(PlaybackQuality.init(rawValue:)).map { " • " + $0.title } ?? " • الأصلي"))
+            Text(size(entry.total) + (entry.quality.flatMap(PlaybackQuality.init(rawValue:)).map { " • " + $0.title } ?? " • الأصلي")
+                 + (entry.smartProfile != nil ? " • تحميل ذكي" : ""))
                 .font(.caption).foregroundStyle(.secondary)
         case .downloading, .waiting:
             VStack(alignment: .leading, spacing: 4) {

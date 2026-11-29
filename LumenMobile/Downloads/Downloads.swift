@@ -40,6 +40,8 @@ struct DownloadEntry: Codable, Identifiable, Hashable {
     var posterFile: String?
     var backdropFile: String?
     var error: String?
+    /// Downloaded by «التحميل الذكي», for this profile; nil: by the user.
+    var smartProfile: String?
 
     var id: String { ratingKey }
     var fraction: Double { total > 0 ? min(1, Double(written) / Double(total)) : 0 }
@@ -124,7 +126,8 @@ final class Downloads {
     }
 
     /// Movies and episodes (a show or season: each of its episodes).
-    func download(_ item: PlexItem, client: PlexServerClient, quality: PlaybackQuality = .original) async {
+    func download(_ item: PlexItem, client: PlexServerClient, quality: PlaybackQuality = .original,
+                  smartProfile: String? = nil) async {
         if item.isShow || item.isSeason {
             let episodes = item.isShow ? await client.allLeaves(item.ratingKey)
                                        : ((try? await client.children(item.ratingKey)) ?? [])
@@ -146,17 +149,31 @@ final class Downloads {
         entry.quality = quality == .original ? nil : quality.rawValue
         entry.transcodeSession = plan.isTranscode ? plan.sessionID : nil
         entry.estimated = plan.isTranscode
+        entry.smartProfile = smartProfile
         entries[full.ratingKey] = entry
         save(now: true)
         try? FileManager.default.createDirectory(at: Self.folder(full.ratingKey), withIntermediateDirectories: true)
 
-        let task = session.downloadTask(with: url)
+        let task = session.downloadTask(with: Self.request(url, for: entry))
         task.taskDescription = full.ratingKey
         if entry.total > 0 { task.countOfBytesClientExpectsToReceive = entry.total }
         task.resume()
 
         // The small things next to it, while the file downloads.
         await saveExtras(full, client: client, converted: plan.isTranscode)
+    }
+
+    /// What the user didn't ask for itself («التحميل الذكي») never uses mobile data.
+    private static func request(_ url: URL, for entry: DownloadEntry) -> URLRequest {
+        var request = URLRequest(url: url)
+        if entry.smartProfile != nil { request.allowsCellularAccess = false }
+        return request
+    }
+
+    /// «الاحتفاظ به»: from now on as if the user downloaded it, so it's never deleted by itself.
+    func keep(_ ratingKey: String) {
+        entries[ratingKey]?.smartProfile = nil
+        save(now: true)
     }
 
     /// Where a subtitle is kept in `subtitleFiles`: its Plex file, or (built into the video) its id.
@@ -211,7 +228,7 @@ final class Downloads {
                   let plan = client.downloadPlan(for: entry.item,
                                                  quality: entry.quality.flatMap(PlaybackQuality.init(rawValue:)) ?? .original) {
             // A converted copy starts over (Plex converts it again).
-            task = session.downloadTask(with: plan.url)
+            task = session.downloadTask(with: Self.request(plan.url, for: entry))
             entry.written = 0
             entry.transcodeSession = plan.isTranscode ? plan.sessionID : nil
         } else {
