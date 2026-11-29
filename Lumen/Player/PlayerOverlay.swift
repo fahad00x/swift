@@ -114,6 +114,9 @@ private struct PlayerChrome: View {
                 }
                 VStack(spacing: 18) {
                     timeline
+                        .overlay(alignment: .bottom) {
+                            SeekPreview(session: session, width: 340).offset(y: -30)
+                        }
                     times
                 }
             }

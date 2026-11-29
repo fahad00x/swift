@@ -890,6 +890,8 @@ private extension View {
 /// second and quick taps on them got lost.
 private struct PlayerTimeline: View {
     let session: PlayerSession
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var wide: Bool { Metrics(sizeClass).isWide }
 
     var body: some View {
         let total = max(session.duration, 1)
@@ -903,6 +905,10 @@ private struct PlayerTimeline: View {
                 } else if let target = session.scrubPosition {
                     session.commitScrub(to: target)
                 }
+            }
+            .overlay(alignment: .top) {
+                let width: CGFloat = wide ? 240 : 150
+                SeekPreview(session: session, width: width).offset(y: -width * 0.75 - 8)
             }
             HStack {
                 Text(MobilePlayerControls.format(current))

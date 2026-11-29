@@ -406,9 +406,13 @@ struct PlexPart: Codable, Hashable {
     let key: String?
     let container: String?
     let size: Int?
+    /// «sd» when the server has preview pictures for seeking.
+    let indexes: String?
     let streams: [PlexStream]
 
-    enum CodingKeys: String, CodingKey { case id, key, container, size, streams = "Stream" }
+    var hasPreviews: Bool { indexes?.contains("sd") == true }
+
+    enum CodingKeys: String, CodingKey { case id, key, container, size, indexes, streams = "Stream" }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -416,6 +420,7 @@ struct PlexPart: Codable, Hashable {
         key = c.lenientString(forKey: .key)
         container = c.lenientString(forKey: .container)
         size = c.lenientInt(forKey: .size)
+        indexes = c.lenientString(forKey: .indexes)
         streams = c.lossyArray(PlexStream.self, forKey: .streams) ?? []
     }
 }

@@ -102,6 +102,7 @@ targets:
       - path: Lumen/Player/PlaybackQuality.swift
       - path: Lumen/Player/PlayerTuning.swift
       - path: Lumen/Player/SleepTimer.swift
+      - path: Lumen/Player/SeekPreview.swift
       - path: Lumen/Player/NowPlayingController.swift
       # A library's «مقترح» rows, the same as the Apple TV's.
       - path: Lumen/Views/Home/TVFeed.swift
