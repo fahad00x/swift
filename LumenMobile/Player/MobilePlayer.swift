@@ -442,6 +442,7 @@ struct MobilePlayerControls: View {
     static func icon(_ panel: PlayerSession.Panel) -> String {
         switch panel {
         case .episodes: return "list.and.film"
+        case .chapters: return "bookmark"
         case .subtitles: return "captions.bubble"
         case .audio: return "waveform"
         case .quality: return "slider.horizontal.3"
@@ -452,6 +453,7 @@ struct MobilePlayerControls: View {
     static func title(_ panel: PlayerSession.Panel) -> String {
         switch panel {
         case .episodes: return "الحلقات"
+        case .chapters: return "الفصول"
         case .subtitles: return "الترجمة"
         case .audio: return "الصوت"
         case .quality: return "الجودة"
@@ -461,10 +463,19 @@ struct MobilePlayerControls: View {
 
     // MARK: Panels
 
+    /// The row a panel opens on.
+    private func startID(_ panel: PlayerSession.Panel) -> String? {
+        switch panel {
+        case .episodes: return "ep-" + session.item.ratingKey
+        case .chapters: return session.chapter(at: session.player.position).map { "ch-\($0.id)" }
+        default: return nil
+        }
+    }
+
     @ViewBuilder
     private func panelView(_ panel: PlayerSession.Panel) -> some View {
         PlayerPanelCard(title: Self.title(panel), wide: wide,
-                        startID: panel == .episodes ? "ep-" + session.item.ratingKey : nil) {
+                        startID: startID(panel)) {
             switch panel {
             case .episodes:
                 ForEach(session.seasonEpisodes) { episode in
@@ -531,6 +542,11 @@ struct MobilePlayerControls: View {
                         session.setQuality(quality)
                         session.panel = nil
                     } label: { Text(quality.title) }
+                }
+            case .chapters:
+                ForEach(session.chapters) { chapter in
+                    ChapterRow(session: session, chapter: chapter)
+                        .id("ch-\(chapter.id)")
                 }
             case .playback:
                 sectionTitle("السرعة")
@@ -627,6 +643,25 @@ private struct PlayerPanelCard<Content: View>: View {
         // A tap inside never reaches the picture under it.
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture {}
+    }
+}
+
+/// Its own view: only it reads the playhead (see `PlayerTimeline`).
+private struct ChapterRow: View {
+    let session: PlayerSession
+    let chapter: PlayerSession.Chapter
+
+    var body: some View {
+        PlayerPanelRow(selected: chapter == session.currentChapter) {
+            session.play(chapter: chapter)
+            session.panel = nil
+        } label: {
+            HStack {
+                Text(chapter.title).lineLimit(1)
+                Spacer(minLength: 12)
+                Text(MobilePlayerControls.format(chapter.start)).font(.caption.monospacedDigit()).opacity(0.6)
+            }
+        }
     }
 }
 
@@ -871,6 +906,11 @@ private struct PlayerTimeline: View {
             HStack {
                 Text(MobilePlayerControls.format(current))
                 Spacer()
+                TimelineView(.periodic(from: .now, by: 10)) { context in
+                    if let end = session.endTime(from: context.date, at: current) {
+                        Text(end).opacity(0.75).environment(\.layoutDirection, .rightToLeft)
+                    }
+                }
                 Text("-" + MobilePlayerControls.format(max(0, session.duration - current)))
             }
             .font(.caption.monospacedDigit())

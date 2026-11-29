@@ -49,7 +49,7 @@ final class PlayerSession {
 
     /// The buttons under the info (Down shows them) and the panel one of them opened.
     enum Panel: String, CaseIterable, Identifiable {
-        case episodes, subtitles, audio, quality, playback
+        case episodes, chapters, subtitles, audio, quality, playback
         var id: String { rawValue }
     }
     var buttonsActive = false
@@ -61,7 +61,15 @@ final class PlayerSession {
         }
     }
     /// The buttons on screen, in order.
-    var buttonPanels: [Panel] { Panel.allCases.filter { $0 != .episodes || item.isEpisode } }
+    var buttonPanels: [Panel] { 
+        Panel.allCases.filter {
+            switch $0 {
+            case .episodes: return item.isEpisode
+            case .chapters: return chapters.count > 1
+            default: return true
+            }
+        }
+    }
     /// The button the remote is on while `buttonsActive` (not a system focus: on tvOS 27.3
     /// beta it didn't reach the buttons).
     var selectedButton: Panel = .subtitles
@@ -446,6 +454,46 @@ final class PlayerSession {
         nowPlaying.update()
     }
 
+    // MARK: Chapters and end time
+
+    struct Chapter: Identifiable, Equatable {
+        let id: Int
+        let title: String
+        let start: Double
+    }
+    /// The file's chapters (from mpv once it's open, else Plex's).
+    private(set) var chapters: [Chapter] = []
+
+    /// The chapter the playhead is in.
+    var currentChapter: Chapter? { chapter(at: position) }
+
+    /// Given the time (`player.position`), a view can ask without redrawing as the video plays.
+    func chapter(at seconds: Double) -> Chapter? { chapters.last { $0.start <= seconds + 0.5 } ?? chapters.first }
+
+    func play(chapter: Chapter) {
+        seek(to: min(chapter.start, max(0, duration - 1)))
+    }
+
+    /// Without a name of its own: «الفصل ٣».
+    private func loadChapters() {
+        let read = player.chapters().map { (title: $0.title, startMs: $0.startMs) }
+        let plex = item.chapters.map { (title: $0.tag, startMs: $0.startMs) }
+        let found = (read.count > 1 ? read : plex).sorted { $0.startMs < $1.startMs }
+        chapters = found.enumerated().map { index, chapter in
+            let name = chapter.title?.trimmingCharacters(in: .whitespaces) ?? ""
+            // mpv and Plex call the unnamed ones «Chapter 3».
+            let generic = name.isEmpty || name.range(of: #"^\(?(chapter|unnamed)\)?[ #]*\d*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+            return Chapter(id: index, title: generic ? "الفصل " + ArabicFormat.digits(index + 1) : name,
+                           start: Double(chapter.startMs) / 1000)
+        }
+    }
+
+    /// When it would end, playing on from here at this speed. Read by views that update by themselves.
+    func endTime(from date: Date, at position: Double) -> String? {
+        guard duration > 0, duration - position > 1 else { return nil }
+        return "ينتهي " + ArabicFormat.time(date.addingTimeInterval((duration - position) / max(speed, 0.1)))
+    }
+
     // MARK: Sleep timer
 
     private(set) var sleepTimer = SleepTimer.off
@@ -539,6 +587,7 @@ final class PlayerSession {
         nextEpisode = nil
         audioTracks = []
         subtitleTracks = []
+        chapters = []
         // The delays were that file's; the speed stays.
         moveSubtitleDelay(by: nil)
         moveAudioDelay(by: nil)
@@ -661,6 +710,7 @@ final class PlayerSession {
 
     /// Chapters mpv reads straight from the file fill in what Plex doesn't know about.
     private func addChapterSegments() {
+        loadChapters()
         let fromFile = SkipSegmentFinder.segments(fromChapters: player.chapters(),
                                                   durationMs: Int(max(duration, player.duration) * 1000))
         fileChapterSegments = fromFile

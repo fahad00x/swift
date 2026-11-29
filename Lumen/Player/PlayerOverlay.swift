@@ -186,6 +186,7 @@ private struct PlayerChrome: View {
     private func icon(_ panel: PlayerSession.Panel) -> String {
         switch panel {
         case .episodes: return "list.and.film"
+        case .chapters: return "bookmark"
         case .subtitles: return "captions.bubble"
         case .audio: return "waveform"
         case .quality: return "slider.horizontal.3"
@@ -230,12 +231,20 @@ private struct PlayerChrome: View {
             let remaining = Text("\u{2066}-" + PlayerOverlay.format(max(0, session.duration - shown)) + "\u{2069}")
             let elapsed = Text("\u{2066}" + PlayerOverlay.format(shown) + "\u{2069}")
             ZStack(alignment: .topLeading) {
-                remaining
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: 24) {
+                    // Keeps moving while paused.
+                    TimelineView(.periodic(from: .now, by: 10)) { context in
+                        if let end = session.endTime(from: context.date, at: shown) {
+                            Text(end).opacity(0.7).environment(\.layoutDirection, .rightToLeft)
+                        }
+                    }
+                    remaining
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 elapsed
                     .fixedSize()
                     .frame(width: 140)
-                    .position(x: min(max(70, geo.size.width * playedFraction), geo.size.width - 230), y: 14)
+                    .position(x: min(max(70, geo.size.width * playedFraction), geo.size.width - 420), y: 14)
             }
         }
         .frame(height: 30)
@@ -256,6 +265,8 @@ private struct PlayerChrome: View {
             return session.audioTracks.first(where: \.isSelected).map { "aud-\($0.id)" }
         case .quality:
             return "q-" + session.quality.rawValue
+        case .chapters:
+            return session.currentChapter.map { "ch-\($0.id)" }
         case .playback:
             return "speed-\(session.speed)"
         }
@@ -337,6 +348,22 @@ private struct PlayerChrome: View {
                         Text(quality.title)
                     }
                     .focused($focus, equals: .row("q-" + quality.rawValue))
+                }
+            }
+        case .chapters:
+            PanelCard(title: "الفصول", width: 680) {
+                ForEach(session.chapters) { chapter in
+                    PanelRow(selected: chapter == session.currentChapter) {
+                        session.play(chapter: chapter)
+                        session.panel = nil
+                    } label: {
+                        HStack {
+                            Text(chapter.title).lineLimit(1)
+                            Spacer(minLength: 20)
+                            Text(PlayerOverlay.format(chapter.start)).monospacedDigit().opacity(0.6)
+                        }
+                    }
+                    .focused($focus, equals: .row("ch-\(chapter.id)"))
                 }
             }
         case .playback:
