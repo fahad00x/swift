@@ -212,6 +212,8 @@ private struct HeroSlide: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.85))
                 TitleLogo(item: item.display, client: client, maxHeight: metrics.logoHeight)
+                    // A long title without a logo ran to both edges of the screen.
+                    .padding(.horizontal, 28)
                 Text(metaLine)
                     .font(metrics.isWide ? .subheadline : .caption)
                     .foregroundStyle(.white.opacity(0.8))
