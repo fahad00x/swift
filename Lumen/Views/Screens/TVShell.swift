@@ -137,7 +137,11 @@ struct MainTabView: View {
                     // A screen with nothing to focus (an empty «قائمتي») sends focus back to the
                     // sidebar's first row: keep it on the chosen one instead.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        if sidebarVisible, let focus = sidebarFocus, focus != destination { sidebarFocus = destination }
+                        guard sidebarVisible, let focus = sidebarFocus else { return }
+                        // These always have something to focus: the sidebar kept it only because
+                        // the page wasn't ready yet.
+                        if destination == .search || destination == .settings { closeSidebar(); return }
+                        if focus != destination { sidebarFocus = destination }
                     }
                 } onClose: {
                     closeSidebar()
