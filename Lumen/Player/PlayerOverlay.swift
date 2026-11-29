@@ -270,10 +270,13 @@ private struct PlayerChrome: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(episodeLine(episode)).lineLimit(1)
-                            Text(episode.grandparentTitle ?? "")
-                                .font(.system(size: 20))
-                                .opacity(0.6)
-                                .lineLimit(1)
+                            // Every row is the same show: its length says more (as on the iPad).
+                            if let duration = episode.duration {
+                                Text(ArabicFormat.duration(ms: duration))
+                                    .font(.system(size: 20))
+                                    .opacity(0.6)
+                                    .lineLimit(1)
+                            }
                         }
                     }
                     .focused($focus, equals: .row("ep-" + episode.ratingKey))
