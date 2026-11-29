@@ -1,0 +1,42 @@
+# The Apple TV app WITH the Top Shelf extension. Not used by the release: project.yml has neither
+# the extension nor the App Group, so its signing needs nothing new. To use it, first (in the Apple
+# account, by its owner): the App Group `group.com.fahad00x.lumen`, the App ID
+# `com.fahad00x.lumen.TopShelf`, and the group enabled on it and on `com.fahad00x.lumen`.
+#
+#   xcodegen generate --spec project-topshelf.yml     (makes LumenTopShelf.xcodeproj)
+include:
+  - project.yml
+name: LumenTopShelf
+targets:
+  Lumen:
+    dependencies:
+      - target: TopShelf
+    entitlements:
+      path: build/topshelf/Lumen.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.fahad00x.lumen]
+  TopShelf:
+    type: tv-app-extension
+    platform: tvOS
+    sources:
+      - path: TopShelf
+      - path: Shared/TopShelf
+    entitlements:
+      path: build/topshelf/TopShelf.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.fahad00x.lumen]
+    info:
+      path: build/topshelf/TopShelf-Info.plist
+      properties:
+        CFBundleDisplayName: Lumen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fahad00x.lumen.TopShelf
+        TARGETED_DEVICE_FAMILY: "3"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO

@@ -64,6 +64,10 @@ targets:
         UIRequiredDeviceCapabilities: [arm64]
         UIUserInterfaceStyle: Dark
         UILaunchStoryboardName: LaunchScreen
+        # What the Top Shelf opens (project-topshelf.yml).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fahad00x.lumen
+            CFBundleURLSchemes: [lumen]
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.entertainment
         NSLocalNetworkUsageDescription: يحتاج Lumen للوصول إلى الشبكة المحلية للاتصال بخادم Plex في منزلك.

@@ -9,6 +9,7 @@ struct LumenApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(ShelfSync())
                 .environment(session)
                 .environment(backdrop)
                 .environment(session.profiles)
