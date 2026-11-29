@@ -350,6 +350,14 @@ private struct PlayerChrome: View {
                     }
                     .focused($focus, equals: .row("speed-\(speed)"))
                 }
+                sectionTitle("مؤقّت النوم" + (session.sleepAt.map { ": يتوقف " + ArabicFormat.time($0) } ?? ""))
+                ForEach(SleepTimer.options(isEpisode: session.item.isEpisode), id: \.timer) { option in
+                    PanelRow(selected: option.timer == session.sleepTimer) {
+                        session.setSleepTimer(option.timer)
+                    } label: {
+                        Text(option.title)
+                    }
+                }
             }
         }
     }

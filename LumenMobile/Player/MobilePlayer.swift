@@ -146,6 +146,7 @@ final class MobilePlayerViewController: UIViewController {
                                                                     below: overlayHost.view)
             startingPictureInPicture = false
             if started {
+                PictureInPicturePlayer.shared.sleep(at: session.sleepAt)
                 close()
             } else if !wasPaused {
                 session.togglePause()
@@ -537,6 +538,12 @@ struct MobilePlayerControls: View {
                     PlayerPanelRow(selected: speed == session.speed) {
                         session.setSpeed(speed)
                     } label: { Text(PlayerTuning.speedTitle(speed)) }
+                }
+                sectionTitle("مؤقّت النوم" + (session.sleepAt.map { ": يتوقف " + ArabicFormat.time($0) } ?? ""))
+                ForEach(SleepTimer.options(isEpisode: session.item.isEpisode), id: \.timer) { option in
+                    PlayerPanelRow(selected: option.timer == session.sleepTimer) {
+                        session.setSleepTimer(option.timer)
+                    } label: { Text(option.title) }
                 }
             }
         }

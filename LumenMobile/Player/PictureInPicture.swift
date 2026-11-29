@@ -115,6 +115,19 @@ final class PictureInPicturePlayer: NSObject {
         await tearDown(save: true)
     }
 
+    /// The player's sleep timer carries on in the floating window (which has no next episode, so
+    /// the end of the title needs nothing).
+    private var sleepTask: Task<Void, Never>?
+    func sleep(at date: Date?) {
+        sleepTask?.cancel()
+        guard let date else { return }
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.player?.pause()
+        }
+    }
+
     private func finishStart(_ value: Bool) {
         startContinuation?.resume(returning: value)
         startContinuation = nil
@@ -146,6 +159,7 @@ final class PictureInPicturePlayer: NSObject {
     /// Saves where it stopped (watched past 90 %), stops a transcode and lets the app refresh.
     private func tearDown(save: Bool) async {
         guard let player else { return }
+        sleepTask?.cancel()
         RemoteHost.shared.ended(player)
         player.pause()
         let store = ProfileStore.shared

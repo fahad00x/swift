@@ -218,6 +218,7 @@ final class PlayerSession {
         guard !finished else { return }
         finished = true
         hideTask?.cancel()
+        sleepTask?.cancel()
         nowPlaying.stop()
         let pos = player.position > 0 ? player.position : position
         let generation = self.generation
@@ -445,6 +446,33 @@ final class PlayerSession {
         nowPlaying.update()
     }
 
+    // MARK: Sleep timer
+
+    private(set) var sleepTimer = SleepTimer.off
+    /// When it pauses; nil unless it counts minutes.
+    private(set) var sleepAt: Date?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
+    func setSleepTimer(_ timer: SleepTimer) {
+        sleepTask?.cancel()
+        sleepTimer = timer
+        guard case .minutes(let minutes) = timer else { sleepAt = nil; return }
+        sleepAt = Date().addingTimeInterval(Double(minutes) * 60)
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(minutes * 60))
+            guard !Task.isCancelled, let self else { return }
+            fellAsleep()
+        }
+    }
+
+    /// Time's up: paused, and the timer is off again.
+    private func fellAsleep() {
+        setSleepTimer(.off)
+        guard !finished, !isPaused else { return }
+        player.isPaused = true
+        show(notice: "مؤقّت النوم: توقّف التشغيل")
+    }
+
     func showControls(autoHide: Bool = true) {
         controlsVisible = true
         if autoHide { scheduleHide() } else { hideTask?.cancel() }
@@ -616,7 +644,7 @@ final class PlayerSession {
                 nowPlaying.update()
                 showControls(autoHide: false)
             } else if reachedEOF {
-                if nextEpisode != nil && UserDefaults.standard.object(forKey: PlaybackSettings.autoPlayNextKey) as? Bool ?? true {
+                if sleepTimer != .endOfItem, nextEpisode != nil && UserDefaults.standard.object(forKey: PlaybackSettings.autoPlayNextKey) as? Bool ?? true {
                     Task { await playNext() }
                 } else {
                     position = duration
@@ -701,7 +729,9 @@ final class PlayerSession {
         // Counts from the part's exact start, so nothing before it is cut (chapter buttons show
         // a little early). Armed again if the part's start moves (only later, never sooner).
         let autoOn = UserDefaults.standard.object(forKey: PlaybackSettings.autoSkipIntroKey) as? Bool ?? true
-        if autoOn, !skipAutoDone.contains(partID) {
+        // Asked to stop at the end: the credits never move on to the next episode by themselves.
+        let sleeping = sleepTimer == .endOfItem && current.kind == .credits
+        if autoOn, !sleeping, !skipAutoDone.contains(partID) {
             let autoAt = max(skipShownAt, current.startSeconds) + Self.autoSkipDelay
             if skipAutoAt == nil || autoAt > skipAutoAt! { skipAutoAt = autoAt }
         } else if skipAutoAt != nil {
