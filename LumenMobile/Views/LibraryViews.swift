@@ -14,7 +14,7 @@ struct LibraryGridView: View {
     @State private var exhausted = false
     /// «مقترح» (rows, as on the Apple TV), «تصفّح» (the server's pages) or «فلترة» (choices read
     /// on the device).
-    enum Tab: Hashable { case suggested, browse, filter }
+    enum Tab: Hashable { case suggested, browse, collections, playlists, filter }
     @State private var tab: Tab = .suggested
     private var filtering: Bool { tab == .filter }
     /// Kept with the page, so the choices stay when switching back and forth.
@@ -34,20 +34,30 @@ struct LibraryGridView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            Picker("العرض", selection: $tab) {
-                Text("مقترح").tag(Tab.suggested)
-                Text("تصفّح").tag(Tab.browse)
-                Text("فلترة").tag(Tab.filter)
+            Group {
+                if sizeClass == .compact {
+                    // Five names don't fit an iPhone: the bar scrolls.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        tabPicker.fixedSize().padding(.horizontal, Metrics(sizeClass).margin)
+                    }
+                } else {
+                    tabPicker.frame(maxWidth: 620).padding(.horizontal, Metrics(sizeClass).margin)
+                }
             }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 420)
-            .padding(.horizontal, Metrics(sizeClass).margin)
             .padding(.top, 4)
             .id("top")
 
             switch tab {
             case .suggested:
                 LibrarySuggestedSection(client: client, scope: scope)
+                    .padding(.vertical, 8)
+            case .collections:
+                ContainerGrid(client: client, path: "/library/sections/\(scope.section.key)/collections",
+                              emptyTitle: "لا توجد مجموعات")
+                    .padding(.vertical, 8)
+            case .playlists:
+                ContainerGrid(client: client, path: "/playlists", query: [("playlistType", "video")],
+                              emptyTitle: "لا توجد قوائم تشغيل")
                     .padding(.vertical, 8)
             case .filter:
                 LibraryFilterSection(client: client, scope: scope, model: filterModel)
@@ -100,6 +110,17 @@ struct LibraryGridView: View {
         .onReceive(NotificationCenter.default.publisher(for: .libraryShouldRefresh)) { _ in
             Task { await reload() }
         }
+    }
+
+    private var tabPicker: some View {
+        Picker("العرض", selection: $tab) {
+            Text("مقترح").tag(Tab.suggested)
+            Text("تصفّح").tag(Tab.browse)
+            Text("المجموعات").tag(Tab.collections)
+            Text("قوائم التشغيل").tag(Tab.playlists)
+            Text("فلترة").tag(Tab.filter)
+        }
+        .pickerStyle(.segmented)
     }
 
     private var browse: some View {

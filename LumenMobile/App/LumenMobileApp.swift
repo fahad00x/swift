@@ -266,6 +266,7 @@ struct BrowseStack<Content: View>: View {
                         DetailView(client: client, entry: item)
                     }
                     .navigationDestination(for: PersonRoute.self) { PersonView(client: client, route: $0) }
+                    .navigationDestination(for: ContainerRoute.self) { ContainerPage(client: client, route: $0) }
                     .navigationDestination(for: LibraryScope.self) { scope in
                         LibraryGridView(client: client, scope: scope)
                     }
