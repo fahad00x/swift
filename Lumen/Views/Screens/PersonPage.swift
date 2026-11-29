@@ -176,7 +176,11 @@ struct PersonPage: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 20) {
                         ForEach(model.groups) { entry in
-                            Button("\(entry.title) (\(ArabicFormat.digits(entry.credits.count)))") { groupID = entry.id }
+                            Button { groupID = entry.id } label: {
+                                // verbatim: a localized string isolates both values, so nothing
+                                // in it is Arabic and the count came out before the name.
+                                Text(verbatim: "\(entry.title) (\(ArabicFormat.digits(entry.credits.count)))")
+                            }
                                 .buttonStyle(ChipButtonStyle(isSelected: entry.id == group.id))
                         }
                     }

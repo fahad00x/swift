@@ -165,7 +165,7 @@ struct PersonView: View {
                                 groupID = entry.id
                                 shown = Self.page
                             } label: {
-                                Text("\(entry.title) (\(ArabicFormat.digits(entry.credits.count)))")
+                                Text(verbatim: "\(entry.title) (\(ArabicFormat.digits(entry.credits.count)))")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(selected ? Color.black : Color.white)
                                     .padding(.horizontal, 14)
