@@ -474,6 +474,7 @@ struct DetailPage: View {
             }
             .nativeCircleButton()
             .focused($heroFocus, equals: .watchlist)
+            .accessibilityLabel(store.isOnMyList(item.ratingKey) ? "إزالة من قائمتي" : "إضافة إلى قائمتي")
 
             // «قيّم» (the profile's own): the chosen one shows on the button, a second choice clears it.
             let chosen = TitleRatings.rating(of: item, store: store)
@@ -501,12 +502,14 @@ struct DetailPage: View {
             }
             .nativeCircleButton()
             .focused($heroFocus, equals: .episodes)
+            .accessibilityLabel(item.isShow ? "الحلقات" : "ذات صلة")
 
             // Watched marks and Continue Watching.
             Menu { historyMenu(item) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button)
                 .nativeCircleButton()
                 .focused($heroFocus, equals: .more)
+                .accessibilityLabel("المزيد")
         }
         .focusSection()
         .modifier(RemoveFromContinueDialog(isPresented: $askingRemove, title: item.title, key: item.ratingKey))
@@ -1376,10 +1379,10 @@ private struct ExtraTile: View {
         case "trailer": return "إعلان"
         case "behindTheScenes": return "خلف الكواليس"
         case "deleted": return "مشهد محذوف"
-        case "featurette": return "فيلم قصير"
+        case "featurette": return "فقرة خاصة"
         case "interview": return "مقابلة"
         case "scene": return "مشهد"
-        case "short": return "قصير"
+        case "short": return "فيلم قصير"
         default: return nil
         }
     }
