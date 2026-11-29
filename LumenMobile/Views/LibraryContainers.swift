@@ -127,6 +127,7 @@ struct ContainerPage: View {
         }
         .firmTopEdge()
         .navigationTitle(route.title)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: filter.signature) { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .libraryShouldRefresh)) { _ in Task { await load() } }
     }
