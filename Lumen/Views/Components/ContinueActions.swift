@@ -11,8 +11,14 @@ enum ContinueActions {
     private(set) static var removedAt = Date.distantPast
 
     static func remove(_ key: String, deletingHistory: Bool, store: ProfileStore) {
+        remove([key], deletingHistory: deletingHistory, store: store)
+    }
+
+    static func remove(_ keys: [String], deletingHistory: Bool, store: ProfileStore) {
         removedAt = Date()
-        if deletingHistory { store.clearHistory(of: key) } else { store.hideFromContinue(key) }
+        for key in keys {
+            if deletingHistory { store.clearHistory(of: key) } else { store.hideFromContinue(key) }
+        }
         NotificationCenter.default.post(name: .plexPlaybackDidEnd, object: nil)
     }
 }
@@ -40,9 +46,12 @@ struct RemoveFromContinueDialog: ViewModifier {
 struct ContinueCardMenu: ViewModifier {
     let item: PlexItem
     let client: PlexServerClient
+    /// The row's titles, for «تحديد أكثر من عنوان».
+    let items: [PlexItem]
 
     @Environment(ProfileStore.self) private var store
     @State private var asking = false
+    @State private var selecting = false
 
     func body(content: Content) -> some View {
         content
@@ -51,6 +60,12 @@ struct ContinueCardMenu: ViewModifier {
                     Task { await WatchedActions.setWatched(item, true, client: client, store: store) }
                 }
                 Button("إزالة من متابعة المشاهدة", systemImage: "minus.circle", role: .destructive) { asking = true }
+                if items.count > 1 {
+                    Button("تحديد أكثر من عنوان", systemImage: "checklist") { selecting = true }
+                }
+            }
+            .fullScreenCover(isPresented: $selecting) {
+                ContinueSelectionView(items: items, initial: item, client: client)
             }
             .modifier(RemoveFromContinueDialog(isPresented: $asking, title: item.cardTitle, key: ContinueActions.key(item)))
     }

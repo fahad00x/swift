@@ -348,7 +348,7 @@ struct MediaCardLink: View {
             }
             // Native tvOS card focus: lift, soft shadow, moving shine and parallax tilt.
             .buttonStyle(.card)
-            .continueMenu(context?.rowID == "continue", item: item, client: client)
+            .continueMenu(context?.rowID == "continue", item: item, items: context?.items ?? [], client: client)
             // Focused poster: «مسلسل • كوميديا» just under it (badges printed on server posters
             // stay readable); takes no room in the row.
             .overlay(alignment: .bottom) {
@@ -399,8 +399,8 @@ struct MediaCardLink: View {
 
 private extension View {
     @ViewBuilder
-    func continueMenu(_ on: Bool, item: PlexItem, client: PlexServerClient) -> some View {
-        if on { modifier(ContinueCardMenu(item: item, client: client)) } else { self }
+    func continueMenu(_ on: Bool, item: PlexItem, items: [PlexItem], client: PlexServerClient) -> some View {
+        if on { modifier(ContinueCardMenu(item: item, client: client, items: items)) } else { self }
     }
 }
 

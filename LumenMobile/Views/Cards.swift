@@ -429,7 +429,13 @@ enum ContinueActions {
     }
 
     static func remove(_ key: String, deletingHistory: Bool, store: ProfileStore) {
-        if deletingHistory { store.clearHistory(of: key) } else { store.hideFromContinue(key) }
+        remove([key], deletingHistory: deletingHistory, store: store)
+    }
+
+    static func remove(_ keys: [String], deletingHistory: Bool, store: ProfileStore) {
+        for key in keys {
+            if deletingHistory { store.clearHistory(of: key) } else { store.hideFromContinue(key) }
+        }
         NotificationCenter.default.post(name: .plexPlaybackDidEnd, object: nil)
     }
 
@@ -455,6 +461,8 @@ private struct CardMenu: ViewModifier {
     let item: PlexItem
     let client: PlexServerClient
     let continueRow: Bool
+    /// «تحديد أكثر من عنوان» (Continue Watching only).
+    var selectMany: (() -> Void)?
 
     @Environment(ProfileStore.self) private var store
     @State private var asking = false
@@ -471,6 +479,9 @@ private struct CardMenu: ViewModifier {
                     } label: { Label(item.isEpisode ? "تحديد الحلقة كمُشاهَدة" : "تحديد كمُشاهَد", systemImage: "checkmark.circle") }
                     Button(role: .destructive) { asking = true } label: {
                         Label("إزالة من متابعة المشاهدة", systemImage: "minus.circle")
+                    }
+                    if let selectMany {
+                        Button(action: selectMany) { Label("تحديد أكثر من عنوان", systemImage: "checklist") }
                     }
                 }
                 .alert("إزالة «\(ArabicFormat.isolated(item.cardTitle))» من متابعة المشاهدة؟", isPresented: $asking) {
@@ -501,6 +512,8 @@ struct ContinueRow: View {
     @Environment(\.presentDetail) private var presentDetail
     @Environment(\.pushDetail) private var pushDetail
     @State private var menu: PlexItem?
+    /// Opens the selection, with this one already chosen.
+    @State private var selecting: PlexItem?
 
     var body: some View {
         let metrics = Metrics(sizeClass)
@@ -513,12 +526,14 @@ struct ContinueRow: View {
                     ForEach(items) { item in
                         ContinueCard(item: item, client: client, width: metrics.isWide ? 170 : 124,
                                      showInfo: { open(item) }, showMenu: { menu = item })
-                            .modifier(CardMenu(item: item, client: client, continueRow: true))
+                            .modifier(CardMenu(item: item, client: client, continueRow: true,
+                                               selectMany: items.count > 1 ? { selecting = item } : nil))
                     }
                 }
                 .padding(.horizontal, metrics.margin)
             }
         }
+        .sheet(item: $selecting) { ContinueSelectionView(items: items, initial: $0, client: client) }
         .sheet(item: $menu) { item in
             ContinueMenu(item: item, client: client, showInfo: {
                 menu = nil
