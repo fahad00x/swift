@@ -234,9 +234,13 @@ final class PlayerSession {
         let pos = player.position > 0 ? player.position : position
         let generation = self.generation
         // Not awaited: closing never waits for mpv. The audio session is released once mpv
-        // is gone, unless another playback started in the meantime.
+        // is gone, unless another playback started in the meantime, or the title carries on in
+        // the floating window (iPhone and iPad), whose sound would stop with it.
         player.shutdown {
             guard PlaybackManager.shared.playbackGeneration == generation else { return }
+            #if os(iOS)
+            guard !PictureInPicturePlayer.shared.isActive else { return }
+            #endif
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             } catch {

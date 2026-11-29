@@ -77,7 +77,20 @@ final class PictureInPicturePlayer: NSObject {
 
         // A transcode starts at `seconds` already; the file as it is is sought to it.
         baseOffset = plan.isTranscode ? seconds : 0
-        if !plan.isTranscode, seconds > 1 { _ = await player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
+        // The floating window plays with the app in the background: its sound needs the
+        // playback session on (the full player may have left it off).
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        // A seek sent before the stream is ready can be dropped: wait for it (up to 20 s).
+        if !plan.isTranscode, seconds > 1 {
+            for _ in 0..<80 where playerItem.status == .unknown {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            if playerItem.status == .readyToPlay {
+                _ = await player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                                      toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600))
+            }
+        }
         player.play()
 
         let started: Bool = await withCheckedContinuation { continuation in
@@ -87,6 +100,8 @@ final class PictureInPicturePlayer: NSObject {
             Task { @MainActor in
                 for _ in 0..<40 {
                     guard self.startContinuation != nil else { return }
+                    // A stream AVPlayer can't open: back to the full player at once.
+                    if playerItem.status == .failed { break }
                     if controller.isPictureInPicturePossible {
                         controller.startPictureInPicture()
                         return
