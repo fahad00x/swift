@@ -18,7 +18,9 @@ struct ContinueSelectionView: View {
     }
 
     private var allKeys: Set<String> { Set(items.map(ContinueActions.key)) }
-    private var allSelected: Bool { selected == allKeys }
+    /// Without titles that left the row meanwhile.
+    private var chosen: Set<String> { selected.intersection(allKeys) }
+    private var allSelected: Bool { chosen == allKeys }
 
     var body: some View {
         NavigationStack {
@@ -28,7 +30,7 @@ struct ContinueSelectionView: View {
                 }
                 .padding(16)
             }
-            .navigationTitle(selected.isEmpty ? "اختر العناوين" : "المحدد: \(ArabicFormat.digits(selected.count))")
+            .navigationTitle(chosen.isEmpty ? "اختر العناوين" : "المحدد: \(ArabicFormat.digits(chosen.count))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
@@ -42,12 +44,12 @@ struct ContinueSelectionView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(selected.isEmpty)
+                .disabled(chosen.isEmpty)
                 .padding(16)
                 .background(.bar)
             }
         }
-        .alert("إزالة المحدد (\(ArabicFormat.digits(selected.count))) من متابعة المشاهدة؟", isPresented: $asking) {
+        .alert("إزالة المحدد (\(ArabicFormat.digits(chosen.count))) من متابعة المشاهدة؟", isPresented: $asking) {
             Button("إزالة فقط") { remove(deletingHistory: false) }
             Button("إزالة وحذف السجل", role: .destructive) { remove(deletingHistory: true) }
             Button("إلغاء", role: .cancel) {}
@@ -89,7 +91,7 @@ struct ContinueSelectionView: View {
     }
 
     private func remove(deletingHistory: Bool) {
-        ContinueActions.remove(Array(selected.intersection(allKeys)), deletingHistory: deletingHistory, store: store)
+        ContinueActions.remove(Array(chosen), deletingHistory: deletingHistory, store: store)
         dismiss()
     }
 }

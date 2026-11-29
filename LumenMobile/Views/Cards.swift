@@ -433,6 +433,17 @@ enum ContinueActions {
     }
 
     static func remove(_ keys: [String], deletingHistory: Bool, store: ProfileStore) {
+        apply(keys, deletingHistory: deletingHistory, store: store)
+        // The row shows a title's copies as one card: the others go with it.
+        let profile = store.activeProfile?.id
+        Task {
+            let copies = await LocalLibrary.shared.otherCopies(of: keys)
+            guard !copies.isEmpty, store.activeProfile?.id == profile else { return }
+            apply(copies, deletingHistory: deletingHistory, store: store)
+        }
+    }
+
+    private static func apply(_ keys: [String], deletingHistory: Bool, store: ProfileStore) {
         for key in keys {
             if deletingHistory { store.clearHistory(of: key) } else { store.hideFromContinue(key) }
         }

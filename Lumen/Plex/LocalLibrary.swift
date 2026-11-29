@@ -372,6 +372,15 @@ actor LocalLibrary {
         return index.sections.values.flatMap(\.items)
     }
 
+    /// The other copies (4K, 1080p…, the same Plex guid) of these titles, all libraries.
+    func otherCopies(of keys: [String]) -> [String] {
+        let wanted = Set(keys)
+        let items = index.sections.values.flatMap(\.items)
+        let guids = Set(items.filter { wanted.contains($0.ratingKey) }.compactMap(\.guid).filter { $0.hasPrefix("plex://") })
+        guard !guids.isEmpty else { return [] }
+        return items.filter { !wanted.contains($0.ratingKey) && $0.guid.map(guids.contains) == true }.map(\.ratingKey)
+    }
+
     /// The movies or shows of `item`'s own library (for related titles); nil when that library
     /// isn't on the device.
     func libraryItems(server: String, of item: PlexItem) -> [PlexItem]? {

@@ -17,17 +17,19 @@ struct ContinueSelectionView: View {
     }
 
     private var allKeys: Set<String> { Set(items.map(ContinueActions.key)) }
-    private var allSelected: Bool { selected == allKeys }
+    /// Without titles that left the row meanwhile.
+    private var chosen: Set<String> { selected.intersection(allKeys) }
+    private var allSelected: Bool { chosen == allKeys }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             HStack(spacing: 24) {
-                Text(selected.isEmpty ? "اختر العناوين" : "المحدد: \(ArabicFormat.digits(selected.count))")
+                Text(chosen.isEmpty ? "اختر العناوين" : "المحدد: \(ArabicFormat.digits(chosen.count))")
                     .font(.title3.weight(.bold))
                 Spacer()
                 Button(allSelected ? "إلغاء الكل" : "تحديد الكل") { selected = allSelected ? [] : allKeys }
                 Button("إزالة", role: .destructive) { asking = true }
-                    .disabled(selected.isEmpty)
+                    .disabled(chosen.isEmpty)
                 Button("إلغاء") { dismiss() }
             }
             .focusSection()
@@ -38,12 +40,11 @@ struct ContinueSelectionView: View {
                 .padding(.vertical, 30)
                 .frame(maxWidth: .infinity)
             }
-            .scrollClipDisabled()
             .focusSection()
         }
         .padding(60)
         .background(Color.black.ignoresSafeArea())
-        .alert("إزالة المحدد (\(ArabicFormat.digits(selected.count))) من متابعة المشاهدة؟", isPresented: $asking) {
+        .alert("إزالة المحدد (\(ArabicFormat.digits(chosen.count))) من متابعة المشاهدة؟", isPresented: $asking) {
             Button("إزالة فقط") { remove(deletingHistory: false) }
             Button("إزالة وحذف السجل", role: .destructive) { remove(deletingHistory: true) }
             Button("إلغاء", role: .cancel) {}
@@ -75,7 +76,7 @@ struct ContinueSelectionView: View {
 
     private func remove(deletingHistory: Bool) {
         // Closed first: it is presented by one of the cards that go away.
-        let keys = Array(selected.intersection(allKeys))
+        let keys = Array(chosen)
         dismiss()
         ContinueActions.remove(keys, deletingHistory: deletingHistory, store: store)
     }
