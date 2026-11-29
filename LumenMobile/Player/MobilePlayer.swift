@@ -370,14 +370,17 @@ struct MobilePlayerControls: View {
                     Image(systemName: "gobackward.\(Int(skip))").font(.system(size: wide ? 34 : 28))
                         .centerControl(diameter: wide ? 76 : 64)
                 }
+                .accessibilityLabel("رجوع \(ArabicFormat.digits(Int(skip))) ثانية")
                 Button { session.togglePause() } label: {
                     Image(systemName: session.isPaused ? "play.fill" : "pause.fill").font(.system(size: wide ? 46 : 38))
                         .centerControl(diameter: wide ? 104 : 88)
                 }
+                .accessibilityLabel(session.isPaused ? "تشغيل" : "إيقاف مؤقت")
                 Button { session.seek(by: skip) } label: {
                     Image(systemName: "goforward.\(Int(skip))").font(.system(size: wide ? 34 : 28))
                         .centerControl(diameter: wide ? 76 : 64)
                 }
+                .accessibilityLabel("تقديم \(ArabicFormat.digits(Int(skip))) ثانية")
             }
             .environment(\.layoutDirection, .leftToRight)
         }
@@ -457,7 +460,8 @@ struct MobilePlayerControls: View {
 
     @ViewBuilder
     private func panelView(_ panel: PlayerSession.Panel) -> some View {
-        PlayerPanelCard(title: Self.title(panel), wide: wide) {
+        PlayerPanelCard(title: Self.title(panel), wide: wide,
+                        startID: panel == .episodes ? "ep-" + session.item.ratingKey : nil) {
             switch panel {
             case .episodes:
                 ForEach(session.seasonEpisodes) { episode in
@@ -472,6 +476,7 @@ struct MobilePlayerControls: View {
                             }
                         }
                     }
+                    .id("ep-" + episode.ratingKey)
                 }
                 if session.seasonEpisodes.isEmpty {
                     Text("جارٍ التحميل…").font(.callout).opacity(0.6).padding(12)
@@ -547,6 +552,8 @@ struct MobilePlayerControls: View {
 private struct PlayerPanelCard<Content: View>: View {
     let title: String
     let wide: Bool
+    /// The row it opens on (the episode playing).
+    var startID: String?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -555,12 +562,18 @@ private struct PlayerPanelCard<Content: View>: View {
                 .font(.headline)
                 .padding(.horizontal, 14)
                 .padding(.top, 14)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) { content }
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 10)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) { content }
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 10)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onAppear {
+                    guard let startID else { return }
+                    DispatchQueue.main.async { proxy.scrollTo(startID, anchor: .center) }
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxWidth: wide ? 420 : .infinity, maxHeight: wide ? 460 : 340, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
