@@ -157,8 +157,8 @@ final class PersonPageModel {
         guard !Task.isCancelled else { return }
 
         let index = LibraryMatch(allowed)
-        let inCast = Set(found.items.map(\.ratingKey))
-        library = allowed.filter { inCast.contains($0.ratingKey) }
+        // A director who also acts has two numbers on the server; plex.tv's list covers both.
+        library = allowed
             .sorted { ($0.originallyAvailableAt ?? "\($0.year ?? 0)") > ($1.originallyAvailableAt ?? "\($1.year ?? 0)") }
         details = person.details ?? details
         // A kids profile sees only titles of its own libraries: nothing says what the others are rated.
