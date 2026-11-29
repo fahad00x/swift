@@ -531,7 +531,7 @@ struct DetailPage: View {
     }
 
     /// After scrolling down: focus the episode Play starts; a movie (or a show without
-    /// episodes) its first related title, else its first extra.
+    /// episodes) its first related title, else its first extra, else its cast.
     private func focusEpisodes() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             if let entry = entryEpisode(currentEpisodes) {
@@ -540,6 +540,10 @@ struct DetailPage: View {
                 lowerFocus = "rel-\(first.id)"
             } else if let first = extras.first {
                 lowerFocus = "extra-\(first.id)"
+            } else if let first = item?.directors.first {
+                lowerFocus = "director-\(first.id)"
+            } else if let first = item?.roles.first {
+                lowerFocus = "cast-\(first.id)"
             }
         }
     }
@@ -695,7 +699,7 @@ struct DetailPage: View {
                         }
                         if !related.isEmpty { relatedRow(item) }
                         if !item.isShow && !extras.isEmpty { extrasRow }
-                        if !item.roles.isEmpty { castRow(item) }
+                        if !(item.roles.isEmpty && item.directors.isEmpty) { castRow(item) }
                         infoBlock(item)
                     }
                     .padding(.bottom, 120)
@@ -806,8 +810,8 @@ struct DetailPage: View {
         }
     }
 
-    /// «طاقم العمل»: round photos with the name and the character (focusable, so the page
-    /// can scroll to them).
+    /// «طاقم العمل»: the directors, then the actors with their characters; a click opens their page
+    /// (details and other work).
     private func castRow(_ item: PlexItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("طاقم العمل")
@@ -817,9 +821,18 @@ struct DetailPage: View {
                 .opacity(scrolled ? 1 : 0)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 44) {
+                    ForEach(item.directors) { director in
+                        NavigationLink(value: PersonRoute(director)) {
+                            CastCircle(role: director, detail: "إخراج", client: client)
+                        }
+                        .buttonStyle(CastButtonStyle())
+                        .focused($lowerFocus, equals: "director-\(director.id)")
+                        .id("director-\(director.id)")
+                    }
                     ForEach(item.roles.prefix(20)) { role in
-                        Button {} label: { CastCircle(role: role, client: client) }
+                        NavigationLink(value: PersonRoute(role)) { CastCircle(role: role, detail: role.role, client: client) }
                             .buttonStyle(CastButtonStyle())
+                            .focused($lowerFocus, equals: "cast-\(role.id)")
                     }
                 }
                 .padding(.horizontal, Self.sideInset)
@@ -1375,6 +1388,8 @@ private struct ExtraTile: View {
 /// Round actor photo (initials while it loads or when missing), the name and the character.
 private struct CastCircle: View {
     let role: PlexTag
+    /// The character, or «إخراج».
+    let detail: String?
     let client: PlexServerClient
 
     private let size: CGFloat = 150
@@ -1394,8 +1409,8 @@ private struct CastCircle: View {
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
-            if let character = role.role, !character.isEmpty {
-                Text(character)
+            if let detail, !detail.isEmpty {
+                Text(detail)
                     .font(.system(size: 19))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)

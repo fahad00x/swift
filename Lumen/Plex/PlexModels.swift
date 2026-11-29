@@ -288,16 +288,22 @@ struct PlexTag: Codable, Hashable, Identifiable {
     let tag: String
     let role: String?
     let thumb: String?
+    /// The server's number for it (people: `/library/people/{id}`).
+    let tagID: String?
+    /// People: their plex.tv id, the same on every server.
+    let tagKey: String?
 
     var id: String { tag + (role ?? "") }
 
-    enum CodingKeys: String, CodingKey { case tag, role, thumb }
+    enum CodingKeys: String, CodingKey { case tag, role, thumb, tagID = "id", tagKey }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         tag = c.lenientString(forKey: .tag) ?? ""
         role = c.lenientString(forKey: .role)
         thumb = c.lenientString(forKey: .thumb)
+        tagID = c.lenientString(forKey: .tagID)
+        tagKey = c.lenientString(forKey: .tagKey).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

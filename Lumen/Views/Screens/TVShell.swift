@@ -643,7 +643,7 @@ struct BannerPage<Content: View>: View {
     @State private var index = 0
     @State private var atRows = false
     @State private var chipVisible = false
-    @State private var infoRoute: DetailRoute?
+    @Environment(\.pushDetail) private var pushDetail
 
     static var pageColor: Color { Color(red: 0x1F / 255, green: 0x20 / 255, blue: 0x20 / 255) }
     private static var firstRowY: CGFloat { 230 }
@@ -658,8 +658,8 @@ struct BannerPage<Content: View>: View {
                     } else {
                         HeroBanner(items: banner, client: client, chipTitle: chipTitle, focus: bannerFocus,
                                    index: $index, chipVisible: chipVisible) { item in
-                            infoRoute = DetailRoute(item: item.display, sourceID: "banner|\(item.id)",
-                                                    context: BrowseContext(rowID: "banner-\(chipTitle)", items: banner.map(\.display)))
+                            pushDetail?(DetailRoute(item: item.display, sourceID: "banner|\(item.id)",
+                                                    context: BrowseContext(rowID: "banner-\(chipTitle)", items: banner.map(\.display))))
                         }
                         // Scrolled into the rows: what's left of the banner (artwork included,
                         // down to the bottom edge) is dimmed.
@@ -721,9 +721,6 @@ struct BannerPage<Content: View>: View {
             }
         }
         .frame(width: 1920, height: 1080)
-        .navigationDestination(item: $infoRoute) { route in
-            DetailPage(client: client, entry: route.item, context: route.context, sourceID: route.sourceID)
-        }
     }
 
     /// Puts the row's top marker (a 1 pt view at the top of the row) at `y` on the screen.

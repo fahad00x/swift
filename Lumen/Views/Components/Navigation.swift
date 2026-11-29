@@ -44,7 +44,18 @@ private struct DetailNamespaceKey: EnvironmentKey {
     static let defaultValue: Namespace.ID? = nil
 }
 
+/// Pushes a title's page by value from code (the banner's info button): a page opened with
+/// `navigationDestination(item:)` can't push its own links (cast, related titles).
+private struct DetailPusherKey: EnvironmentKey {
+    static let defaultValue: ((DetailRoute) -> Void)? = nil
+}
+
 extension EnvironmentValues {
+    var pushDetail: ((DetailRoute) -> Void)? {
+        get { self[DetailPusherKey.self] }
+        set { self[DetailPusherKey.self] = newValue }
+    }
+
     /// Namespace shared by cards and the details page for the zoom transition.
     var detailNamespace: Namespace.ID? {
         get { self[DetailNamespaceKey.self] }

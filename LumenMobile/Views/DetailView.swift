@@ -76,7 +76,7 @@ struct DetailView: View {
                     }
                     if !extras.isEmpty { extrasRow }
                     // A show's cast is in its «الممثلين والطاقم» tab.
-                    if !item.isShow, !item.roles.isEmpty { castRow(item.roles) }
+                    if !item.isShow, !(item.roles.isEmpty && item.directors.isEmpty) { castRow(item) }
                     if let target = playTarget ?? (item.isShow ? nil : item), !target.media.isEmpty {
                         fileInfo(target).padding(.horizontal, metrics.margin)
                     }
@@ -481,43 +481,39 @@ struct DetailView: View {
         }
     }
 
+    /// A tap opens their page (details and other work).
     private func person(_ tag: PlexTag, detail: String?) -> some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().fill(Color.white.opacity(0.1))
-                Text(String(tag.tag.prefix(1))).foregroundStyle(.white.opacity(0.6))
-                RemoteImage(url: client.imageURL(tag.thumb, width: 200, height: 200))
+        NavigationLink(value: PersonRoute(tag)) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(Color.white.opacity(0.1))
+                    Text(String(tag.tag.prefix(1))).foregroundStyle(.white.opacity(0.6))
+                    RemoteImage(url: client.imageURL(tag.thumb, width: 200, height: 200))
+                }
+                .frame(width: 80, height: 80)
+                .clipShape(Circle())
+                Text(tag.tag).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                if let detail, !detail.isEmpty {
+                    Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
+                }
             }
-            .frame(width: 80, height: 80)
-            .clipShape(Circle())
-            Text(tag.tag).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
-            if let detail, !detail.isEmpty {
-                Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
-            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
     }
 
-    private func castRow(_ roles: [PlexTag]) -> some View {
+    /// A movie's directors, then its actors.
+    private func castRow(_ item: PlexItem) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("طاقم التمثيل").font(.title3.weight(.bold)).padding(.horizontal, metrics.margin)
+            Text("طاقم العمل").font(.title3.weight(.bold)).padding(.horizontal, metrics.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(roles.prefix(30)) { role in
-                        VStack(spacing: 6) {
-                            ZStack {
-                                Circle().fill(Color.white.opacity(0.1))
-                                Text(String(role.tag.prefix(1))).foregroundStyle(.white.opacity(0.6))
-                                RemoteImage(url: client.imageURL(role.thumb, width: 200, height: 200))
-                            }
-                            .frame(width: 80, height: 80)
-                            .clipShape(Circle())
-                            Text(role.tag).font(.caption2.weight(.semibold)).lineLimit(1)
-                            if let character = role.role, !character.isEmpty {
-                                Text(character).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        }
-                        .frame(width: 92)
+                    ForEach(item.directors) { director in
+                        person(director, detail: "إخراج").frame(width: 92).id("director-\(director.id)")
+                    }
+                    ForEach(item.roles.prefix(30)) { role in
+                        person(role, detail: role.role).frame(width: 92)
                     }
                 }
                 .padding(.horizontal, metrics.margin)

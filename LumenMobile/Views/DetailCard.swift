@@ -8,7 +8,17 @@ private struct DetailPresenterKey: EnvironmentKey {
     static let defaultValue: ((PlexItem) -> Void)? = nil
 }
 
+/// Pushes a title's page by value from code: a page opened with `navigationDestination(item:)`
+/// can't push its own links (cast, related titles).
+private struct DetailPusherKey: EnvironmentKey {
+    static let defaultValue: ((PlexItem) -> Void)? = nil
+}
+
 extension EnvironmentValues {
+    var pushDetail: ((PlexItem) -> Void)? {
+        get { self[DetailPusherKey.self] }
+        set { self[DetailPusherKey.self] = newValue }
+    }
     var presentDetail: ((PlexItem) -> Void)? {
         get { self[DetailPresenterKey.self] }
         set { self[DetailPresenterKey.self] = newValue }
@@ -51,6 +61,7 @@ struct DetailCard: View {
                 NavigationStack {
                     page(item)
                         .navigationDestination(for: PlexItem.self) { page($0) }
+                        .navigationDestination(for: PersonRoute.self) { closable(PersonView(client: client, route: $0)) }
                 }
                 // The iPhone's layout in the narrow card; the iPad's own in portrait.
                 .environment(\.horizontalSizeClass, landscape ? .compact : sizeClass)
@@ -70,7 +81,11 @@ struct DetailCard: View {
 
     /// A title's page in the card, with ✕ on every page (also those opened inside it).
     private func page(_ entry: PlexItem) -> some View {
-        DetailView(client: client, entry: entry)
+        closable(DetailView(client: client, entry: entry))
+    }
+
+    private func closable(_ content: some View) -> some View {
+        content
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { dismiss() } label: {

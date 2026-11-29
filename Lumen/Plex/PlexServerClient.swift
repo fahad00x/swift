@@ -480,6 +480,21 @@ final class PlexServerClient: Sendable {
         return found
     }
 
+    // MARK: People
+
+    /// Every movie and show of this server a person is in (or made), all libraries.
+    func personMedia(_ id: String) async throws -> [PlexItem] {
+        try await container("/library/people/\(id)/media").metadata
+    }
+
+    /// A person on plex.tv: "" (who they are), "/credits" (all their work), "/person_known_for".
+    func discoverPerson(_ tagKey: String, _ part: String = "") async throws -> Data {
+        guard let url = PlexHTTP.url(base: Self.discover, path: "/library/people/\(PlexHTTP.encode(tagKey))\(part)") else {
+            throw PlexError.invalidURL
+        }
+        return try await PlexHTTP.data(for: PlexHTTP.request(url, token: accountToken))
+    }
+
     func search(_ query: String) async throws -> [PlexItem] {
         let aliases = await AnimeTitles.shared.aliases()
         if let stored = await local.search(server: machineIdentifier, query: query, sections: nil, aliases: aliases) {

@@ -10,9 +10,10 @@ struct BrowseContainer<Content: View>: View {
     @Environment(\.focusSidebar) private var focusSidebar
     @Namespace private var detailNamespace
     @State private var returnState = BrowseReturnState()
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 // Full screen, under the sidebar too.
                 if showsBackdrop {
@@ -31,10 +32,12 @@ struct BrowseContainer<Content: View>: View {
             .navigationDestination(for: PlexItem.self) { item in
                 ItemRouter(item: item, client: client)
             }
+            .navigationDestination(for: PersonRoute.self) { PersonPage(client: client, route: $0) }
             .navigationDestination(for: BrowseRoute.self) { route in
                 ItemListPage(client: client, route: route)
             }
         }
+        .environment(\.pushDetail) { path.append($0) }
         .environment(\.detailNamespace, detailNamespace)
         .environment(returnState)
     }

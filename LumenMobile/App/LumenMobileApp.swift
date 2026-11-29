@@ -263,11 +263,13 @@ struct BrowseStack<Content: View>: View {
                     .navigationDestination(for: PlexItem.self) { item in
                         DetailView(client: client, entry: item)
                     }
+                    .navigationDestination(for: PersonRoute.self) { PersonView(client: client, route: $0) }
                     .navigationDestination(for: LibraryScope.self) { scope in
                         LibraryGridView(client: client, scope: scope)
                     }
             }
             .environment(\.presentDetail, cards ? { card = $0 } : nil)
+            .environment(\.pushDetail) { (path ?? $ownPath).wrappedValue.append($0) }
         }
         .fullScreenCover(item: $card) { DetailCard(client: client, item: $0) }
     }

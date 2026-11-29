@@ -499,7 +499,7 @@ struct ContinueRow: View {
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.presentDetail) private var presentDetail
-    @State private var info: PlexItem?
+    @Environment(\.pushDetail) private var pushDetail
     @State private var menu: PlexItem?
 
     var body: some View {
@@ -519,7 +519,6 @@ struct ContinueRow: View {
                 .padding(.horizontal, metrics.margin)
             }
         }
-        .navigationDestination(item: $info) { DetailView(client: client, entry: $0) }
         .sheet(item: $menu) { item in
             ContinueMenu(item: item, client: client, showInfo: {
                 menu = nil
@@ -532,7 +531,7 @@ struct ContinueRow: View {
 
     /// The show's page: the card on an iPad in landscape, else pushed.
     private func open(_ item: PlexItem) {
-        if let presentDetail { presentDetail(item) } else { info = item }
+        if let presentDetail { presentDetail(item) } else { pushDetail?(item) }
     }
 }
 
