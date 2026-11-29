@@ -27,12 +27,22 @@ final class MobilePlayerViewController: UIViewController {
     /// The iPhone turns to landscape; the iPad stays as the user holds it (iPadOS ignores a forced
     /// orientation for apps that support multitasking), and the video fits that.
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { Self.isPad ? .all : .landscape }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        if Self.isPad { return .all }
+        // iPhone, locked: the landscape side it's in now (both sides until it has turned).
+        guard rotationLock.isLocked else { return .landscape }
+        switch viewIfLoaded?.window?.windowScene?.interfaceOrientation {
+        case .landscapeLeft: return .landscapeLeft
+        case .landscapeRight: return .landscapeRight
+        default: return .landscape
+        }
+    }
     override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
         Self.isPad ? (view.window?.windowScene?.interfaceOrientation ?? .landscapeRight) : .landscapeRight
     }
-    /// iPad: the lock button in the player (iPadOS 26). It belongs to this screen only, so leaving
-    /// the video lets the iPad turn again by itself.
+    /// The lock button in the player (iPhone; iPad with iPadOS 26), on as each video opens: the
+    /// picture stays as it is until the button unlocks it. It belongs to this screen only, so
+    /// leaving the video lets the device turn again by itself.
     let rotationLock = PlayerRotationLock()
     @available(iOS 26.0, *)
     override var prefersInterfaceOrientationLocked: Bool { Self.isPad && rotationLock.isLocked }
@@ -52,7 +62,12 @@ final class MobilePlayerViewController: UIViewController {
 
         if Self.isPad, #available(iOS 26.0, *) {
             rotationLock.isAvailable = true
+            rotationLock.isLocked = true
             rotationLock.onChange = { [weak self] in self?.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
+        } else if !Self.isPad {
+            rotationLock.isAvailable = true
+            rotationLock.isLocked = true
+            rotationLock.onChange = { [weak self] in self?.setNeedsUpdateOfSupportedInterfaceOrientations() }
         }
         var controls = MobilePlayerControls(session: session, rotationLock: rotationLock) { [weak self] in self?.close() }
         if canStartPictureInPicture {
@@ -87,18 +102,13 @@ final class MobilePlayerViewController: UIViewController {
         metalLayer.frame = view.bounds
         // A sublayer's drawable keeps its first size; follow the view (rotation, Split View).
         let scale = metalLayer.contentsScale
-        metalLayer.drawableSize = CGSize(width: view.bounds.width * scale, height: view.bounds.height * scale)
+        let size = CGSize(width: view.bounds.width * scale, height: view.bounds.height * scale)
+        let resized = metalLayer.drawableSize != size
+        metalLayer.drawableSize = size
         CATransaction.commit()
-    }
-
-    /// Turned (iPad), or a new window size: mpv draws at the new size once the turn is over.
-    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
-        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-            self?.view.setNeedsLayout()
-            self?.view.layoutIfNeeded()
-            self?.session.player.refreshOutputSize()
-        }
+        // Turned, or a new window size: mpv draws at the new size from the start of the turn
+        // (the view has its final size as soon as the turn begins), not once it's over.
+        if resized { session.player.refreshOutputSize() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -156,7 +166,7 @@ final class MobilePlayerViewController: UIViewController {
 
     private func close() {
         guard presentingViewController != nil, !isBeingDismissed else { return }
-        // The lock is this screen's only: the iPad turns again as soon as the video closes.
+        // The lock is this screen's only: the device turns again as soon as the video closes.
         rotationLock.isLocked = false
         dismiss(animated: true)
     }
@@ -164,7 +174,7 @@ final class MobilePlayerViewController: UIViewController {
 
 // MARK: - Controls
 
-/// The player's rotation lock (iPad): off each time a video opens.
+/// The player's rotation lock: on each time a video opens.
 @Observable
 final class PlayerRotationLock {
     var isAvailable = false
@@ -333,7 +343,7 @@ struct MobilePlayerControls: View {
                         }
                         .accessibilityLabel("صورة داخل صورة")
                     }
-                    // Top left (the end of the row in Arabic): lock the iPad's rotation.
+                    // Top left (the end of the row in Arabic): the rotation lock.
                     if rotationLock.isAvailable {
                         Button { rotationLock.isLocked.toggle() } label: {
                             Image(systemName: rotationLock.isLocked ? "lock.rotation" : "lock.open.rotation")
@@ -348,7 +358,7 @@ struct MobilePlayerControls: View {
                 .padding(.horizontal, inset)
                 // iPad: a little clear of the top edge of the screen, which iPadOS uses for its own
                 // gestures (Notification / Control Center).
-                .padding(.top, rotationLock.isAvailable ? 64 : (wide ? 30 : 20))
+                .padding(.top, UIDevice.current.userInterfaceIdiom == .pad ? 64 : (wide ? 30 : 20))
 
                 Spacer()
 

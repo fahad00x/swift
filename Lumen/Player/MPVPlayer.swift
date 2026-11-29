@@ -327,18 +327,25 @@ final class MPVPlayer {
         setString("sub-ass-override", Self.assOverride(look))
     }
 
-    /// Text subtitles move up while the controls show (and back down after).
-    /// mpv sizes its picture to the layer only when its video output is set up. After the screen
-    /// turns (iPad) it keeps drawing at the old size: choosing the video track again sets the
-    /// output up at the new size (a blink of black).
+    /// The layer changed size (the screen turned, Split View). mpv's MoltenVK output reads the
+    /// layer's size only when it is set up again, and that happens only when the picture's
+    /// parameters change: choosing the video track again doesn't (same parameters), so it kept
+    /// drawing at the old size. A crop of 2 rows does, for one frame; the crop is taken off as
+    /// soon as mpv has set its output up at the new size. Nothing is reloaded or sought.
     func refreshOutputSize() {
-        guard let track = string("vid"), track != "no" else { return }
-        setString("vid", "no")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.setString("vid", track)
+        let width = int("width"), height = int("height")
+        guard width > 4, height > 4 else { return }
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.croppedForResize = true
+            self.setString("video-crop", "\(width)x\(height - 2)+0+0")
         }
     }
 
+    /// On `queue`: the 2-row crop of `refreshOutputSize` is on until mpv's next set-up.
+    private var croppedForResize = false
+
+    /// Text subtitles move up while the controls show (and back down after).
     func setSubtitleLifted(_ lifted: Bool) {
         queue.async { [weak self] in
             self?.subtitleLayout.lifted = lifted
@@ -486,6 +493,11 @@ final class MPVPlayer {
             while let mpv = self.handle, let event = mpv_wait_event(mpv, 0) {
                 let id = event.pointee.event_id
                 if id == MPV_EVENT_NONE { break }
+                // Set up at the layer's new size: the whole picture again (`refreshOutputSize`).
+                if id == MPV_EVENT_VIDEO_RECONFIG, self.croppedForResize {
+                    self.croppedForResize = false
+                    self.setString("video-crop", "")
+                }
                 // The picture's black bands changed (screen turned, new file): re-place subtitles.
                 if id == MPV_EVENT_PROPERTY_CHANGE, let data = event.pointee.data,
                    String(cString: data.assumingMemoryBound(to: mpv_event_property.self).pointee.name)
