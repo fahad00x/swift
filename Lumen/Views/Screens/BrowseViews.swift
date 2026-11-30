@@ -115,6 +115,8 @@ struct LibraryView: View {
                 }
             }
         }
+        // Opened from the sidebar: the first focus is the banner's Play (the tabs without one).
+        .defaultFocus($bannerFocus, .play)
         .task { await load() }
         .task(id: customSignature) { await loadCustomRows() }
         // The rows editor lists what this library built.

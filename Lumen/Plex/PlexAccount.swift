@@ -30,13 +30,14 @@ enum PlexAccount {
             onPin(pin)
             onError(nil)
             let deadline = Date().addingTimeInterval(TimeInterval(pin.expiresIn ?? 900))
-            var wait: Double = 2
+            // Every 5 s: at 2 s plex.tv answers 429 within a minute.
+            var wait: Double = 5
             while Date() < deadline {
                 guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return nil }
                 do {
                     let checked = try await checkPin(id: pin.id)
                     if let token = checked.authToken, !token.isEmpty { return token }
-                    wait = 2
+                    wait = 5
                     onError(nil)
                 } catch is CancellationError {
                     return nil

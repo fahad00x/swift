@@ -90,6 +90,9 @@ struct MainTabView: View {
     @FocusState private var sidebarFocus: TVDestination?
     @FocusState private var edgeFocused: Bool
     @State private var edgeArmed = false
+    /// Just after choosing a page from the sidebar (the page may still be loading): the edge
+    /// catcher is off, so the focus can't land there and reopen the sidebar.
+    @State private var handingOff = false
     @Namespace private var shellNamespace
     @Environment(\.resetFocus) private var resetFocus
 
@@ -122,7 +125,7 @@ struct MainTabView: View {
                 .frame(maxHeight: .infinity)
                 // Armed once the first screen has loaded: at launch focus could land here
                 // first and open the sidebar over the banner.
-                .focusable(edgeArmed && !sidebarVisible && shell.pushedPages == 0)
+                .focusable(edgeArmed && !sidebarVisible && !handingOff && shell.pushedPages == 0)
                 .focused($edgeFocused)
                 .focusSection()
 
@@ -132,16 +135,24 @@ struct MainTabView: View {
                     store.deactivate()
                 } onSelect: { destination in
                     selection = destination
-                    // Hand focus to the chosen screen; the sidebar closes.
+                    guard destination == .myList else {
+                        // Other pages can still be loading, with nothing to focus yet. The sidebar
+                        // closes now; for a few seconds the edge catcher stays off, so the focus
+                        // waits for the page instead of landing there and reopening the sidebar.
+                        handingOff = true
+                        closeSidebar()
+                        Task {
+                            try? await Task.sleep(for: .seconds(5))
+                            handingOff = false
+                        }
+                        return
+                    }
+                    // «قائمتي» is local and quick. An empty one has nothing to focus and sends
+                    // focus back to the sidebar's first row: keep it on «قائمتي» instead.
                     DispatchQueue.main.async { sidebarFocus = nil }
-                    // A screen with nothing to focus (an empty «قائمتي») sends focus back to the
-                    // sidebar's first row: keep it on the chosen one instead.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        guard sidebarVisible, let focus = sidebarFocus else { return }
-                        // These always have something to focus: the sidebar kept it only because
-                        // the page wasn't ready yet.
-                        if destination == .search || destination == .settings { closeSidebar(); return }
-                        if focus != destination { sidebarFocus = destination }
+                        guard sidebarVisible, let focus = sidebarFocus, focus != destination else { return }
+                        sidebarFocus = destination
                     }
                 } onClose: {
                     closeSidebar()
@@ -524,7 +535,9 @@ struct HomeView: View {
 
     var body: some View {
         BrowseContainer(client: client, showsBackdrop: false) {
-            if isLoading && isEmpty {
+            // At launch the rows wait for the banner (until the first load ends): rows shown
+            // first took the focus, then the banner arriving pulled it (and the page) back up.
+            if isLoading && banner.isEmpty {
                 // The first library download shows only here, while Home has nothing yet.
                 VStack(spacing: 40) {
                     LoadingView()
@@ -545,6 +558,8 @@ struct HomeView: View {
                         }
                     }
                 }
+                // The first focus is the banner's Play, never a row card first.
+                .defaultFocus($bannerFocus, .play)
             }
         }
         .task(id: filter.signature) {
